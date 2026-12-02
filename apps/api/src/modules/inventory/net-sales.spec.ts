@@ -20,6 +20,15 @@ describe('net sales', () => {
     expect(netSales([movement('sale', 3, null), movement('return_in', 1, null)])).toMatchObject({ netUnits: 2, netSalesCents: 0 });
   });
 
+  it('takes a sale correction off sales, not as a customer return', () => {
+    const correction = { ...movement('return_in', 2, 2_000), correctsMovementId: 'mistaken-sale' };
+    expect(netSales([movement('sale', 5, 2_000), correction, movement('return_in', 1, 2_000)])).toEqual({
+      unitsSold: 3, unitsReturned: 1, netUnits: 2, salesCents: 6_000, returnsCents: 2_000, netSalesCents: 4_000,
+    });
+    expect(saleValue(correction)).toMatchObject({ direction: -1, correction: true });
+    expect(saleValue(movement('return_in', 1, 100))).toMatchObject({ correction: false });
+  });
+
   it('gives a sale total only to priced sales and returns', () => {
     expect(saleTotalCents(movement('sale', 3, 250))).toBe(750);
     expect(saleTotalCents(movement('return_in', 2, 250))).toBe(500);

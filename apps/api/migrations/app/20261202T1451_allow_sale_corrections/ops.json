@@ -1,0 +1,86 @@
+[
+  {
+    "id": "dropCheckConstraint.stock_movements.stock_movement_correction_valid_9a8aae7f",
+    "label": "Drop check constraint \"stock_movement_correction_valid_9a8aae7f\" on \"stock_movements\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_correction_valid_9a8aae7f",
+        "table": "stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_correction_valid_9a8aae7f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_correction_valid_9a8aae7f",
+          "public",
+          "\"public\".\"stock_movements\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"stock_movement_correction_valid_9a8aae7f\"",
+        "sql": "ALTER TABLE \"public\".\"stock_movements\" DROP CONSTRAINT \"stock_movement_correction_valid_9a8aae7f\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"stock_movement_correction_valid_9a8aae7f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_correction_valid_9a8aae7f",
+          "public",
+          "\"public\".\"stock_movements\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.stock_movements.stock_movement_correction_valid_9f5f6f2f",
+    "label": "Add check constraint \"stock_movement_correction_valid_9f5f6f2f\" on \"stock_movements\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "stock_movement_correction_valid_9f5f6f2f",
+        "table": "stock_movements"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"stock_movement_correction_valid_9f5f6f2f\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_correction_valid_9f5f6f2f",
+          "public",
+          "\"public\".\"stock_movements\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"stock_movement_correction_valid_9f5f6f2f\"",
+        "sql": "ALTER TABLE \"public\".\"stock_movements\" ADD CONSTRAINT \"stock_movement_correction_valid_9f5f6f2f\" CHECK (corrects_movement_id IS NULL OR (corrects_movement_id <> id AND ((type = 'return_out' AND unit_price_cents IS NULL AND unit_cost_cents IS NOT NULL) OR (type = 'return_in' AND related_movement_id = corrects_movement_id))))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"stock_movement_correction_valid_9f5f6f2f\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "stock_movement_correction_valid_9f5f6f2f",
+          "public",
+          "\"public\".\"stock_movements\""
+        ]
+      }
+    ]
+  }
+]

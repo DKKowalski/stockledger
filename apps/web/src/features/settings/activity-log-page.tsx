@@ -52,6 +52,9 @@ const activityCopy: Record<string, { title: string; description: (event: Activit
   'inventory.supplier_created': { title: 'Supplier added', description: (event) => `${textValue(event.metadata.name, 'A supplier')} was added to the supplier directory.` },
   'inventory.supplier_updated': { title: 'Supplier updated', description: (event) => `${textValue(event.metadata.name, 'A supplier')} was updated.` },
   'inventory.stock_counted': { title: 'Physical stock counted', description: (event) => `The count found a variance of ${signedNumber(event.metadata.varianceQuantity)} units.` },
+  'inventory.customer_returned': { title: 'Customer return recorded', description: (event) => `${numberValue(event.metadata.quantity)} units came back from a customer.` },
+  'inventory.sale_corrected': { title: 'Sale corrected', description: (event) => `A sale recorded by mistake was undone; ${numberValue(event.metadata.quantity)} units went back into stock.` },
+  'inventory.purchase_corrected': { title: 'Purchase corrected', description: (event) => `A receipt recorded by mistake was undone; ${numberValue(event.metadata.quantity)} units left stock.` },
   'inventory.movement_deleted': { title: 'Movement removed', description: (event) => `${numberValue(event.metadata.quantity)} units were removed from the movement ledger.` },
 };
 

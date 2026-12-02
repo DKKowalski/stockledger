@@ -22,6 +22,8 @@ export function calendarDay(value: Date | string, timeZone = 'UTC') {
   return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value));
 }
 
+export function dateRange(query: { from?: string; to?: string }, days: number, timeZone?: string, now?: Date): { from: string; to: string };
+export function dateRange(query: { from?: string; to?: string }, days?: number, timeZone?: string, now?: Date): { from: string; to: string } | null;
 export function dateRange(query: { from?: string; to?: string }, days?: number, timeZone = 'UTC', now = new Date()) {
   if (Boolean(query.from) !== Boolean(query.to)) throw new BadRequestException('Choose both a start and end date');
   for (const value of [query.from, query.to]) {
@@ -32,6 +34,11 @@ export function dateRange(query: { from?: string; to?: string }, days?: number, 
     return { from: query.from, to: query.to };
   }
   if (days === undefined) return null;
+  return recentDays(days, timeZone, now);
+}
+
+/** The last `days` business days up to today, as inclusive calendar dates in `timeZone`. */
+export function recentDays(days: number, timeZone: string, now = new Date()) {
   const to = calendarDay(now, timeZone);
   const start = new Date(`${to}T12:00:00Z`);
   start.setUTCDate(start.getUTCDate() - days);

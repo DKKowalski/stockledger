@@ -1,6 +1,7 @@
 import { movementCost, prospectivePools } from './prospective-costing.js';
 import { locationValues, type ValuePool } from './exact-costing.js';
 import { MOVEMENT_SIGN, type MovementVelocity, StockMovementType } from './inventory.types.js';
+import { recentDays } from '../../common/date-range.js';
 import { netSales, saleTotalCents } from './net-sales.js';
 
 export type ItemRecord = {
@@ -109,12 +110,6 @@ function touches(movement: MovementRecord, locationId: string) {
   return movement.locationId === locationId || movement.destinationLocationId === locationId;
 }
 
-export function snapshotPeriod(days: number, now: Date, range?: { from: string; to: string }) {
-  const periodStart = new Date(now);
-  periodStart.setUTCDate(periodStart.getUTCDate() - days);
-  return { startDate: range?.from ?? periodStart.toISOString().slice(0, 10), endDate: range?.to ?? now.toISOString().slice(0, 10) };
-}
-
 export function buildSnapshot(
   items: readonly ItemRecord[],
   locations: readonly LocationRecord[],
@@ -128,7 +123,9 @@ export function buildSnapshot(
   /** Supply when `movements` is only the displayed subset; totals then come from SQL. */
   precomputed?: { lines: LineAggregates; poolMovements: readonly MovementRecord[] },
 ) {
-  const { startDate, endDate } = snapshotPeriod(days, now, range);
+  // Pass the company's range when reading period figures (velocity, period movements).
+  // Callers that omit it read only stock quantities, which count every movement.
+  const { from: startDate, to: endDate } = range ?? recentDays(days, 'UTC', now);
   const visibleLocations = locationId
     ? locations.filter((location) => location.id === locationId)
     : locations;

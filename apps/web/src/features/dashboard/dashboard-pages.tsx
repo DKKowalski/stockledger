@@ -51,7 +51,7 @@ export function ShopDashboardPage() {
       <Panel title="Sales in this period" className="movement-panel">
         {sales.length ? <div className="movement-list">{sales.slice(0, 6).map((sale) => { const returned = sale.type === 'return_in'; return <div className="movement-row" key={sale.id}>
           <span className={`movement-icon ${returned ? 'in' : 'out'}`}>{returned ? <Undo2 size={15} /> : <ShoppingBag size={15} />}</span>
-          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned && 'Customer return · '}{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</small></div>
+          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned && (sale.correctsMovementId ? 'Sale correction · ' : 'Customer return · ')}{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</small></div>
           <strong className={returned ? 'positive' : 'negative'}>{returned ? '+' : '−'}{sale.quantity}</strong>
         </div>; })}</div> : <EmptyState text="No sales recorded yet." />}
       </Panel>
