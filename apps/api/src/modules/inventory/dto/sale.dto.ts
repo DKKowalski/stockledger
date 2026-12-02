@@ -11,7 +11,8 @@ export class SaleQuoteLineDto {
 
 export class SaleQuoteDto {
   @IsOptional() @IsUUID() locationId?: string;
-  @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) movementDate!: string;
+  // Left out by checkout: the server dates the quote on the company's business day.
+  @IsOptional() @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) movementDate?: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => SaleQuoteLineDto)
   lines!: SaleQuoteLineDto[];
 }
@@ -20,6 +21,8 @@ export class SaleTenderDto {
   @IsIn(['cash','momo','unpaid']) method!: 'cash' | 'momo' | 'unpaid';
   @IsInt() @Min(0) @Max(2147483647) amountReceivedCents!: number;
 }
+
+export type DatedSaleQuote = SaleQuoteDto & { movementDate: string };
 
 export class CompleteSaleDto {
   @IsOptional() @IsObject() @ValidateNested() @Type(() => SaleTenderDto)

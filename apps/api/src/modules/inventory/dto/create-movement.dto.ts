@@ -37,8 +37,11 @@ export class CreateMovementDto {
   @Min(1)
   quantity!: number;
 
+  // Left out by the till screens: the server then dates the movement on the company's business day,
+  // so a device clock never decides which day a sale belongs to.
+  @IsOptional()
   @IsDateString({ strict: true })
-  movementDate!: string;
+  movementDate?: string;
 
   // Optional quote check only. The server always uses the catalog price.
   @ValidateIf((_object, value) => value !== undefined)

@@ -95,6 +95,27 @@ describe('durable development sale completion via real HTTP and restricted runti
     config.set('app.saleCompletionCompanyIds', [f.company.id, foreign.company.id]);
     expect((await request('/inventory/sales/quote', f.admin.token, 'POST', { ...quoteBody, locationId: foreign.shop.id })).status).toBe(400);
   });
+  it('dates till sales and checkout quotes on the company business day when the till sends no date', async () => {
+    const f = await fixture(20);
+    // Far from UTC, so a UTC or device-local "today" would usually differ from the company's.
+    const timeZone = 'Pacific/Kiritimati';
+    await sql.query('UPDATE public.companies SET time_zone = $1 WHERE id = $2', [timeZone, f.company.id]);
+    const businessDay = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const before = businessDay.format(new Date());
+    const retail = { itemId: f.items[0]!.id, locationId: f.shop.id, type: 'sale', quantity: 1, expectedUnitPriceCents: 1500, idempotencyKey: randomUUID() };
+    const sale = await request('/inventory/movements', f.attendant.token, 'POST', retail);
+    expect(sale.status, JSON.stringify(sale.body)).toBe(201);
+    const quote = await request('/inventory/sales/quote', f.attendant.token, 'POST', { lines: input(f, 2).lines });
+    expect(quote.status, JSON.stringify(quote.body)).toBe(201);
+    const completed = await complete(f, quote.body);
+    expect(completed.status, JSON.stringify(completed.body)).toBe(201);
+    const after = businessDay.format(new Date());
+    for (const dated of [sale.body.movementDate, quote.body.movementDate, completed.body.movementDate]) expect([before, after]).toContain(dated);
+    // A retry of the same request replays the recorded sale with its original date.
+    const retry = await request('/inventory/movements', f.attendant.token, 'POST', retail);
+    expect(retry.status).toBe(201);
+    expect({ id: retry.body.id, movementDate: retry.body.movementDate }).toEqual({ id: sale.body.id, movementDate: sale.body.movementDate });
+  });
   it('rejects grouped checkout before a later receipt and rolls back every sale record', async () => {
     const f = await fixture(0);
     expect((await request('/inventory/movements', f.manager.token, 'POST', { itemId: f.items[0]!.id, locationId: f.shop.id, type: 'purchase', quantity: 10, unitCostCents: 1000, movementDate: '2026-11-06' })).status).toBe(201);
