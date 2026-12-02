@@ -1,6 +1,6 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductPicker } from '../../components/ui/product-picker';
-import { salesTotals } from '../../lib/sales-totals';
+import { isSaleOrReturn, noSales } from '../../lib/presentation';
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Checkout, hasPendingSale } from './checkout';
@@ -98,8 +98,12 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
   const selected = stocked.find((position) => position.item.id === form.itemId);
   const unitPriceCents = recovery.pending?.body.expectedUnitPriceCents ?? selected?.item.sellingPriceCents;
   const totalCents = unitPriceCents == null || !form.quantity ? null : unitPriceCents * Number(form.quantity);
-  const totals = salesTotals(snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId) ?? []);
-  const sales = totals.activity;
+  // An owner's snapshot covers every shop, so read the selected shop's net sales, not the snapshot total.
+  // An API without salesByLocation is still deployed: an attendant's snapshot total is their shop's.
+  const totals = (snapshot?.salesByLocation
+    ? (user?.locationId ? snapshot.salesByLocation[user.locationId] : undefined)
+    : snapshot?.sales) ?? noSales;
+  const sales = snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId && isSaleOrReturn(movement)) ?? [];
 
   const send = async (attempt: RetailAttempt) => {
     if (!accessToken) return;
@@ -187,7 +191,7 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
         {totals.unitsReturned > 0 && <p className="px-4 text-sm text-muted-foreground" role="status">Net sales <b className="text-foreground tabular-nums">{money(totals.netSalesCents)}</b> after {totals.unitsReturned} returned {totals.unitsReturned === 1 ? 'unit' : 'units'} ({money(totals.returnsCents)}).</p>}
         {sales.length ? <Table containerProps={{ tabIndex: 0, role: 'region', 'aria-label': 'Scrollable table' }}>
           <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>{terms.Item}</TableHead><TableHead className="num">Qty</TableHead><TableHead className="num">Unit price</TableHead><TableHead className="num">Total</TableHead></TableRow></TableHeader>
-          <TableBody>{sales.map((sale) => { const returned = sale.type === 'return_in'; return <TableRow key={sale.id}><TableCell>{calendarDate(sale.movementDate)}</TableCell><TableCell><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned ? 'Customer return' : sale.item?.sku}</small></TableCell><TableCell className={`num ${returned ? 'positive' : 'negative'}`}>{returned ? '+' : '−'}{sale.quantity}</TableCell><TableCell className="num">{sale.unitPriceCents == null ? 'Not recorded' : money(sale.unitPriceCents)}</TableCell><TableCell className="num">{sale.saleTotalCents == null ? 'Not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</TableCell></TableRow>; })}</TableBody>
+          <TableBody>{sales.map((sale) => { const returned = sale.type === 'return_in'; return <TableRow key={sale.id}><TableCell>{calendarDate(sale.movementDate)}</TableCell><TableCell><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned ? (sale.correctsMovementId ? 'Sale correction' : 'Customer return') : sale.item?.sku}</small></TableCell><TableCell className={`num ${returned ? 'positive' : 'negative'}`}>{returned ? '+' : '−'}{sale.quantity}</TableCell><TableCell className="num">{sale.unitPriceCents == null ? 'Not recorded' : money(sale.unitPriceCents)}</TableCell><TableCell className="num">{sale.saleTotalCents == null ? 'Not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</TableCell></TableRow>; })}</TableBody>
         </Table> : <EmptyState text={`No sales recorded at this ${terms.shop} yet.`} />}
       </CardContent>
     </Card>

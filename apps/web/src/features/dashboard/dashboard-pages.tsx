@@ -1,13 +1,12 @@
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
 import { ArrowLeftRight, ArrowUpRight, Check, ChevronRight, PackageX, ShoppingBag, TrendingUp, TriangleAlert, Undo2, Warehouse } from 'lucide-react';
-import { salesTotals } from '../../lib/sales-totals';
 import { NavLink } from 'react-router-dom';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useInventoryStore } from '../../app/inventory-store';
 import { useCompanySettings } from '../../app/company-settings-store';
 import { EmptyState, Kpi, LocationFilter, PageHeader, PageState, Panel } from '../../components/inventory-ui';
 import { LedgerSyncIcon } from '../../components/ledger-sync-icon';
-import { movementMeta } from '../../lib/presentation';
+import { isSaleOrReturn, movementMeta, noSales } from '../../lib/presentation';
 import type { CashSummary, Movement, Position, Snapshot, Profitability } from '../../types';
 import { OwnerSetupChecklist } from '../onboarding/owner-setup-checklist';
 import { DealsAttendantNotice, DealsWhatsNew } from '../../components/deals-tour';
@@ -35,8 +34,8 @@ export function ShopDashboardPage() {
   const { money, calendarDate, terms } = useCompanySettings();
   if (!snapshot) return <PageState><></></PageState>;
   const shop = snapshot.locations.find((place) => place.id === snapshot.locationId);
-  const totals = salesTotals(snapshot.periodMovements);
-  const sales = totals.activity;
+  const totals = snapshot.sales ?? noSales;
+  const sales = snapshot.periodMovements.filter(isSaleOrReturn);
   const returnNote = totals.unitsReturned ? ` · ${totals.unitsReturned} returned` : '';
   return <PageState>
     <PageHeader title={shop?.name ?? `Your ${terms.shop}`} actions={<><InventoryDateRangeFilter /><InventorySyncButton loading={loading} refresh={refresh} /><NavLink className="button" to="/sell">Sell<ArrowUpRight size={16} /></NavLink></>} />
@@ -52,7 +51,7 @@ export function ShopDashboardPage() {
       <Panel title="Sales in this period" className="movement-panel">
         {sales.length ? <div className="movement-list">{sales.slice(0, 6).map((sale) => { const returned = sale.type === 'return_in'; return <div className="movement-row" key={sale.id}>
           <span className={`movement-icon ${returned ? 'in' : 'out'}`}>{returned ? <Undo2 size={15} /> : <ShoppingBag size={15} />}</span>
-          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned && 'Customer return · '}{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</small></div>
+          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned && (sale.correctsMovementId ? 'Sale correction · ' : 'Customer return · ')}{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</small></div>
           <strong className={returned ? 'positive' : 'negative'}>{returned ? '+' : '−'}{sale.quantity}</strong>
         </div>; })}</div> : <EmptyState text="No sales recorded yet." />}
       </Panel>

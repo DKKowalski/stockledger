@@ -1,4 +1,5 @@
 import { movementCost } from './prospective-costing.js';
+import { saleValue } from './net-sales.js';
 import { StockMovementType } from './inventory.types.js';
 import type { ItemRecord, LocationRecord, MovementRecord } from './inventory-calculations.js';
 
@@ -19,17 +20,12 @@ type ProfitLine = {
   discountCents: number;
 };
 
-/**
- * The one definition of net sales. A sale adds its recorded price; a customer return takes the
- * original price back on the day the return is recorded. Only movements with a known cost count
- * toward costed revenue and COGS. The shop screens mirror this in apps/web/src/lib/sales-totals.ts.
- */
+/** Net sales (see net-sales.ts) plus the cost side Profit needs. Only movements with a known cost count toward costed revenue and COGS. */
 export function salesEffect(movement: MovementRecord) {
-  if (movement.type !== StockMovementType.SALE && movement.type !== StockMovementType.RETURN_IN) return null;
-  const direction = movement.type === StockMovementType.SALE ? 1 : -1;
-  const valueCents = movement.unitPriceCents === null ? 0 : movement.unitPriceCents * movement.quantity;
+  const value = saleValue(movement);
+  if (!value) return null;
   const costed = movement.unitPriceCents !== null && movement.unitCostCents !== null;
-  return { direction, valueCents, costed, costCents: costed ? movementCost(movement)! : 0 };
+  return { ...value, costed, costCents: costed ? movementCost(movement)! : 0 };
 }
 
 // Automatic box and quantity discounts recorded on each checkout sale line.
@@ -37,8 +33,9 @@ export type SaleDiscount = { locationId: string; itemId: string; movementDate: s
 
 export type ProfitabilityFilters = {
   days: number;
-  from?: string;
-  to?: string;
+  /** Inclusive business days in the company's time zone; see `dateRange`. */
+  from: string;
+  to: string;
   locationId: string | null;
   locationType: LocationRecord['type'] | null;
   itemId: string | null;
@@ -50,14 +47,9 @@ export function buildProfitability(
   locations: readonly LocationRecord[],
   movements: readonly MovementRecord[],
   filters: ProfitabilityFilters,
-  now = new Date(),
   discounts: readonly SaleDiscount[] = [],
 ) {
-  const { days, locationId, locationType, itemId, category } = filters;
-  const periodStart = new Date(now);
-  periodStart.setUTCDate(periodStart.getUTCDate() - days);
-  const startDate = filters.from ?? periodStart.toISOString().slice(0, 10);
-  const endDate = filters.to ?? now.toISOString().slice(0, 10);
+  const { days, from: startDate, to: endDate, locationId, locationType, itemId, category } = filters;
   const itemById = new Map(items.map((item) => [item.id, item]));
   const locationById = new Map(locations.map((location) => [location.id, location]));
   const inScope = (entry: { movementDate: string; locationId: string; itemId: string }) => {
@@ -102,6 +94,7 @@ export function buildProfitability(
     const line = lineFor(movement);
     const { direction, valueCents } = effect;
     if (direction === 1) line.unitsSold += movement.quantity;
+    else if (effect.correction) line.unitsSold -= movement.quantity;
     else { line.unitsReturned += movement.quantity; line.returnsCents += valueCents; }
     line.netSalesCents += direction * valueCents;
     if (effect.costed) {

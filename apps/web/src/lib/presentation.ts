@@ -1,4 +1,4 @@
-import type { Currency, LocationType, MovementType, UserRole } from '../types';
+import type { Currency, LocationType, Movement, MovementType, NetSales, UserRole } from '../types';
 
 const currencyLocale: Record<Currency, string> = {
   GHS: 'en-GH',
@@ -45,3 +45,9 @@ export const formatMoney = (cents: number, currency: Currency) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(cents / 100);
+
+/** Sales and customer returns, for listing. Totals come from the API's `snapshot.sales`, never from this list. */
+export const isSaleOrReturn = (movement: Pick<Movement, 'type'>) => movement.type === 'sale' || movement.type === 'return_in';
+
+/** Shown until a snapshot carrying `sales` arrives, e.g. while the API is mid-deploy. */
+export const noSales: NetSales = { unitsSold: 0, unitsReturned: 0, netUnits: 0, salesCents: 0, returnsCents: 0, netSalesCents: 0 };
