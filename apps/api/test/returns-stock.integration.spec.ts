@@ -310,7 +310,12 @@ describe('daily cash summary', () => {
       return response.body.id;
     };
     const retail = await retailSale(f.shop.id, 3);
-    await retailSale(otherShop.id, 1);
+    const otherRetail = await retailSale(otherShop.id, 1);
+    // A customer return recorded on the Movements page has no sale_returns row and no refund note.
+    const simpleReturn = await request('/inventory/movements', f.tokens.admin, 'POST', {
+      itemId: f.item.id, locationId: otherShop.id, type: 'return_in', quantity: 1, relatedMovementId: otherRetail, movementDate: date,
+    });
+    expect(simpleReturn.status, JSON.stringify(simpleReturn.body)).toBe(201);
     expect((await pricing(f)).status).toBe(200);
     const cash = await sell(f, 3, { method: 'cash', amountReceivedCents: 1_000 });
     const momo = await sell(f, 2, { method: 'momo', amountReceivedCents: 400 });
@@ -348,7 +353,7 @@ describe('daily cash summary', () => {
     const all = await request(path, f.tokens.admin);
     expect(all.status, JSON.stringify(all.body)).toBe(200);
     expect(all.body).toMatchObject({ date, locations: [
-      { locationId: otherShop.id, sales: { notRecorded: 200 }, salesCount: 1, returnsCount: 0 },
+      { locationId: otherShop.id, sales: { notRecorded: 200 }, refunds: { notRecorded: 200 }, salesCount: 1, returnsCount: 1, expectedCashCents: 0 },
       shopSummary,
     ] });
     const selected = await request(`${path}&locationId=${f.shop.id}`, f.tokens.admin);

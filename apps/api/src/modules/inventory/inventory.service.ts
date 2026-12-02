@@ -623,6 +623,16 @@ export class InventoryService {
           SELECT r.location_id, true, r.refund_method::text, r.refund_cents, 1
           FROM public.sale_returns r
           WHERE r.company_id = ${companyId}::uuid AND r.movement_date = ${date}::date
+
+          UNION ALL
+
+          -- Customer returns recorded on the Movements page have no sale_returns row and no refund note.
+          SELECT m.location_id, true, NULL::text, m.unit_price_cents, m.quantity
+          FROM public.stock_movements m
+          WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type = 'return_in'
+            AND NOT EXISTS (
+              SELECT 1 FROM public.sale_return_allocations a WHERE a.company_id = m.company_id AND a.return_movement_id = m.id
+            )
         )
         SELECT p.location_id AS "locationId", p.is_return AS "isReturn", p.method, p.unit_cents AS "unitCents", p.quantity
         FROM payments p
