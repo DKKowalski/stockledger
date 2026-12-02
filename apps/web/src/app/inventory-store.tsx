@@ -18,7 +18,7 @@ type InventoryStore = {
   locationId: string | null;
   setLocationId: (locationId: string | null) => void;
   refresh: () => Promise<void>;
-  mutate: (action: () => Promise<unknown>, successMessage: string, toastClassName?: string) => Promise<void>;
+  mutate: (action: () => Promise<unknown>, successMessage: string) => Promise<void>;
 };
 
 const InventoryStoreContext = createContext<InventoryStore | null>(null);
@@ -79,26 +79,26 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, [accessToken, sessionVersion, days, locationId, dateRange, handleError]);
 
-  const mutate = useCallback(async (action: () => Promise<unknown>, successMessage: string, toastClassName?: string) => {
+  const mutate = useCallback(async (action: () => Promise<unknown>, successMessage: string) => {
     setBusy(true);
     setError(null);
     try {
       await action();
-      toast.success('Inventory updated', { description: successMessage, className: toastClassName });
+      toast.success('Inventory updated', { description: successMessage });
       try {
         setSnapshot(await api.snapshot(accessToken, days, locationId, dateRange));
       } catch (refreshError) {
         // The write already succeeded. Resolve so forms reset instead of inviting a duplicate submission.
         setError('Your change was saved, but inventory could not refresh. Refresh before recording another change.');
-        toast.warning('Saved; refresh required', { description: 'Your change was recorded. Refresh inventory before continuing.', className: toastClassName });
+        toast.warning('Saved; refresh required', { description: 'Your change was recorded. Refresh inventory before continuing.' });
         if (refreshError instanceof ApiError && refreshError.status === 401) signOut();
       }
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
-        toast.error('Session expired', { description: 'Sign in again to continue.', className: toastClassName });
+        toast.error('Session expired', { description: 'Sign in again to continue.' });
         signOut();
       } else {
-        toast.error('Could not update inventory', { description: safeErrorMessage(caught, 'The inventory could not be updated. Try again.'), className: toastClassName });
+        toast.error('Could not update inventory', { description: safeErrorMessage(caught, 'The inventory could not be updated. Try again.') });
       }
       throw caught;
     } finally {

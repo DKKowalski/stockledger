@@ -33,7 +33,6 @@ const fieldClass = 'min-w-0 content-end leading-snug';
 const inputClass = 'h-11 transition-none';
 const formGridClass = 'grid min-w-0 items-end gap-4 sm:grid-cols-2 lg:grid-cols-3';
 const numericClass = 'text-right! tabular-nums';
-const toastClass = 'transition-none! [&_*]:animate-none! [&_button]:transition-none!';
 
 export function MovementsPage() {
   const { accessToken } = useAuth();
@@ -83,7 +82,7 @@ export function MovementsPage() {
 
   useEffect(() => {
     if (!accessToken) return;
-    void api.suppliers(accessToken).then(setSuppliers).catch(() => toast.error('Could not load suppliers', { className: toastClass }));
+    void api.suppliers(accessToken).then(setSuppliers).catch(() => toast.error('Could not load suppliers'));
   }, [accessToken]);
 
   // Reload the first ledger page whenever the filter changes or a mutation refreshes the snapshot.
@@ -92,7 +91,7 @@ export function MovementsPage() {
     let active = true;
     void api.movementLedger(accessToken, { ...rangeQuery(range, settings?.timeZone), type: filter === 'all' ? undefined : filter, offset: 0, limit: LEDGER_PAGE })
       .then((page) => { if (active) setLedger({ rows: page.movements, total: page.total }); })
-      .catch(() => { if (active) toast.error('Could not load the movement ledger', { className: toastClass }); });
+      .catch(() => { if (active) toast.error('Could not load the movement ledger'); });
     void api.returnableSales(accessToken, saleSearch)
       .then((next) => { if (active) setSales(next); })
       .catch(() => { if (active) setSales([]); });
@@ -106,7 +105,7 @@ export function MovementsPage() {
       const page = await api.movementLedger(accessToken, { ...rangeQuery(range, settings?.timeZone), type: filter === 'all' ? undefined : filter, offset: ledger.rows.length, limit: LEDGER_PAGE });
       setLedger((current) => current && { rows: [...current.rows, ...page.movements], total: page.total });
     } catch {
-      toast.error('Could not load more movements', { className: toastClass });
+      toast.error('Could not load more movements');
     } finally {
       setLoadingMore(false);
     }
@@ -127,7 +126,7 @@ export function MovementsPage() {
       unitCostCents: form.type === 'purchase' ? Math.round(Number(form.unitCost) * 100) : undefined,
       supplierId: form.type === 'purchase' && form.supplierId ? form.supplierId : undefined,
       relatedMovementId: form.type === 'return_in' ? form.relatedMovementId : undefined,
-    }), `${movementMeta[form.type].label} was recorded.`, toastClass));
+    }), `${movementMeta[form.type].label} was recorded.`));
     setForm((current) => ({ ...current, quantity: '', reference: '', note: '', unitCost: '', relatedMovementId: '' }));
   };
 
@@ -375,7 +374,7 @@ export function MovementsPage() {
               const message = deleting.type === 'purchase'
                 ? 'Purchase correction recorded. The original receipt stays in history.'
                 : deleting.type === 'sale' ? 'Sale correction recorded. The original sale stays in history.' : 'The stock movement was removed.';
-              void mutate(() => api.deleteMovement(accessToken, deleting.id), message, toastClass)
+              void mutate(() => api.deleteMovement(accessToken, deleting.id), message)
                 .then(() => { deleteTrigger.current = null; setDeleting(null); })
                 .catch(caught => setDeleteError(safeErrorMessage(caught, 'Could not remove this movement. Try again.')));
             }}>{busy ? 'Removing…' : deleting.type === 'purchase' ? 'Remove this receipt' : 'Remove this movement'}</Button>
