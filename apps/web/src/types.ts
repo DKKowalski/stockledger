@@ -148,6 +148,20 @@ export type ProfitabilityFilters = {
   itemId?: string;
 };
 
+export type CashSummary = {
+  date: string;
+  locations: Array<{
+    locationId: string;
+    locationName: string;
+    sales: { cash: number; momo: number; unpaid: number; notRecorded: number };
+    refunds: { cash: number; momo: number; storeCredit: number; notRefunded: number; notRecorded: number };
+    expectedCashCents: number;
+    expectedMomoCents: number;
+    salesCount: number;
+    returnsCount: number;
+  }>;
+};
+
 export type PricingVersion = {
   id: string; companyId: string; itemId: string; version: number; baseUnit: string; previewEnabled: boolean;
   packageLabel: string | null; packageSize: number | null; packagePriceCents: number | null;

@@ -288,6 +288,92 @@ async function stockOperation(f: F, op: string, extra: Record<string, unknown> =
   return { ...r, key };
 }
 
+describe('daily cash summary', () => {
+  it('uses dated checkout, retail and refund notes and limits attendants to their shop', async () => {
+    const f = await fixture(20);
+    const date = '2026-10-21';
+    const nextDay = '2026-10-22';
+    const otherShop = await db.orm.public.Location.create({
+      companyId: f.company.id, name: v<120>('Annex'), type: 'shop',
+    });
+    const warehouse = await db.orm.public.Location.create({
+      companyId: f.company.id, name: v<120>('Warehouse'), type: 'warehouse',
+    });
+    await db.orm.public.LocationStock.create({
+      companyId: f.company.id, itemId: f.item.id, locationId: otherShop.id, openingStock: 5,
+    });
+    const retailSale = async (locationId: string, quantity: number) => {
+      const response = await request('/inventory/movements', f.tokens.admin, 'POST', {
+        itemId: f.item.id, locationId, type: 'sale', quantity, movementDate: date,
+      });
+      expect(response.status, JSON.stringify(response.body)).toBe(201);
+      return response.body.id;
+    };
+    const retail = await retailSale(f.shop.id, 3);
+    await retailSale(otherShop.id, 1);
+    expect((await pricing(f)).status).toBe(200);
+    const cash = await sell(f, 3, { method: 'cash', amountReceivedCents: 1_000 });
+    const momo = await sell(f, 2, { method: 'momo', amountReceivedCents: 400 });
+    const unpaid = await sell(f, 1, { method: 'unpaid', amountReceivedCents: 0 });
+    const noNote = await sell(f, 2);
+
+    const refund = async (id: string, refundMethod: string, movementDate = date, sourceType = 'grouped') => {
+      const input = await returnInputFor(f, id, 1, 'resellable', 'return', sourceType);
+      const prepared = await prepareReturn(f, { ...input, refundMethod, movementDate });
+      expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
+      const applied = await applyReturn(f, prepared.key);
+      expect(applied.status, JSON.stringify(applied.body)).toBe(201);
+      return applied.body.result.id;
+    };
+    await refund(cash.id, 'cash');
+    await refund(momo.id, 'momo');
+    await refund(unpaid.id, 'none');
+    await refund(noNote.id, 'store_credit');
+    const historic = await refund(retail, 'cash', date, 'legacy');
+    // Seed the historical shape from before refund notes were required.
+    await sql.query('UPDATE public.sale_returns SET refund_method = NULL WHERE id = $1', [historic]);
+    await refund(cash.id, 'cash', nextDay);
+
+    const path = `/inventory/cash-summary?date=${date}`;
+    const shopSummary = {
+      locationId: f.shop.id,
+      locationName: f.shop.name,
+      sales: { cash: 600, momo: 400, unpaid: 200, notRecorded: 1_000 },
+      refunds: { cash: 200, momo: 200, storeCredit: 200, notRefunded: 200, notRecorded: 200 },
+      salesCount: 5,
+      returnsCount: 5,
+      expectedCashCents: 400,
+      expectedMomoCents: 200,
+    };
+    const all = await request(path, f.tokens.admin);
+    expect(all.status, JSON.stringify(all.body)).toBe(200);
+    expect(all.body).toMatchObject({ date, locations: [
+      { locationId: otherShop.id, sales: { notRecorded: 200 }, salesCount: 1, returnsCount: 0 },
+      shopSummary,
+    ] });
+    const selected = await request(`${path}&locationId=${f.shop.id}`, f.tokens.admin);
+    expect(selected).toEqual({ status: 200, body: { date, locations: [shopSummary] } });
+    const attendant = await request(`${path}&locationId=${otherShop.id}`, f.tokens.attendant);
+    expect(attendant).toEqual(selected);
+    expect(await request(`${path}&locationId=${warehouse.id}`, f.tokens.admin)).toEqual({ status: 200, body: { date, locations: [] } });
+    expect((await request(path, f.tokens.manager)).status).toBe(403);
+    expect((await request('/inventory/cash-summary?date=2026-02-30', f.tokens.admin)).status).toBe(400);
+
+    const later = await request(`/inventory/cash-summary?date=${nextDay}&locationId=${f.shop.id}`, f.tokens.admin);
+    expect(later).toMatchObject({ status: 200, body: { date: nextDay, locations: [
+      { locationId: f.shop.id, expectedCashCents: -200, expectedMomoCents: 0, salesCount: 0, returnsCount: 1 },
+    ] } });
+
+    const timeZone = 'Pacific/Kiritimati';
+    await sql.query('UPDATE public.companies SET time_zone = $1 WHERE id = $2', [timeZone, f.company.id]);
+    const formatDay = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const before = formatDay.format(new Date());
+    const defaultDate = await request('/inventory/cash-summary', f.tokens.attendant);
+    expect(defaultDate.status).toBe(200);
+    expect([before, formatDay.format(new Date())]).toContain(defaultDate.body.date);
+  });
+});
+
 describe('original-allocation returns and complete exact stock operations', () => {
   it('restores original cents after a cost increase, accounts for damaged returns without sellable stock, and preserves the sale', async () => {
     const f = await stocked();

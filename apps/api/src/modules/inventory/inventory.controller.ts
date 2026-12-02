@@ -11,6 +11,7 @@ import { CreateSupplierDto } from './dto/create-supplier.dto.js';
 import { ImportItemsDto } from './dto/import-items.dto.js';
 import { SnapshotQueryDto } from './dto/snapshot-query.dto.js';
 import { ProfitabilityQueryDto } from './dto/profitability-query.dto.js';
+import { CashSummaryQueryDto } from './dto/cash-summary-query.dto.js';
 import { UpdateItemDto } from './dto/update-item.dto.js';
 import { UpdateSupplierDto } from './dto/update-supplier.dto.js';
 import { UpdateSellingPriceDto } from './dto/update-selling-price.dto.js';
@@ -227,6 +228,11 @@ export class InventoryController {
   @Get('profitability')
   profitability(@Req() request: AuthenticatedRequest, @Query() query: ProfitabilityQueryDto) {
     return this.inventory.profitability(request.user.sub, request.user.companyId, query);
+  }
+
+  @Get('cash-summary')
+  cashSummary(@Req() request: AuthenticatedRequest, @Query() query: CashSummaryQueryDto) {
+    return this.inventory.cashSummary(request.user.sub, request.user.companyId, query);
   }
 
   @Get('movements')
