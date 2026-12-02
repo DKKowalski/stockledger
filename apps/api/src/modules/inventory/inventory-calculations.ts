@@ -231,6 +231,10 @@ export function buildSnapshot(
     periodMovements,
     /** Net sales at the visible places in the period. Shop screens read this instead of adding sales up. */
     sales: netSales(periodMovements),
+    /** Net sales at each visible place, for screens scoped to one shop, such as an owner selling for a chosen shop. */
+    salesByLocation: Object.fromEntries(visibleLocations.map((location) => [
+      location.id, netSales(periodMovements.filter((movement) => movement.locationId === location.id)),
+    ])),
   };
 }
 

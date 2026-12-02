@@ -118,6 +118,30 @@ describe('buildSnapshot', () => {
     expect(atShop).toMatchObject({ closing: 5, sales: 3, outLastPeriod: 3 });
     expect(snapshot.summary.closingUnits).toBe(17);
   });
+
+  it("gives each place its own net sales, so an owner selling for one shop sees that shop's totals", () => {
+    const branch: LocationRecord = { id: 'branch', name: 'Branch', type: 'shop' };
+    const priced = (type: StockMovementType, quantity: number, locationId: string, unitPriceCents: number): MovementRecord =>
+      ({ ...movement(type, quantity, locationId), id: `${type}-${locationId}`, unitPriceCents });
+    const snapshot = buildSnapshot(
+      [item],
+      [warehouse, shop, branch],
+      [{ locationId: shop.id, itemId: item.id, openingStock: 10 }, { locationId: branch.id, itemId: item.id, openingStock: 10 }],
+      [
+        priced(StockMovementType.SALE, 3, shop.id, 500),
+        priced(StockMovementType.RETURN_IN, 1, shop.id, 500),
+        priced(StockMovementType.SALE, 2, branch.id, 700),
+      ],
+      30,
+      null,
+      new Date('2026-09-16T12:00:00.000Z'),
+    );
+
+    expect(snapshot.salesByLocation[shop.id]).toMatchObject({ unitsSold: 3, unitsReturned: 1, netSalesCents: 1000 });
+    expect(snapshot.salesByLocation[branch.id]).toMatchObject({ unitsSold: 2, unitsReturned: 0, netSalesCents: 1400 });
+    expect(snapshot.salesByLocation[warehouse.id]).toMatchObject({ netSalesCents: 0 });
+    expect(snapshot.sales.netSalesCents).toBe(2400);
+  });
 });
 
 describe('lowestBalanceFrom', () => {

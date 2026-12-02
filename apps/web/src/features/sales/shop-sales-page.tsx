@@ -99,8 +99,11 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
   const selected = stocked.find((position) => position.item.id === form.itemId);
   const unitPriceCents = recovery.pending?.body.expectedUnitPriceCents ?? selected?.item.sellingPriceCents;
   const totalCents = unitPriceCents == null || !form.quantity ? null : unitPriceCents * Number(form.quantity);
-  // An attendant's snapshot covers only their shop, so its net sales are this shop's.
-  const totals = snapshot?.sales ?? noSales;
+  // An owner's snapshot covers every shop, so read the selected shop's net sales, not the snapshot total.
+  // An API without salesByLocation is still deployed: an attendant's snapshot total is their shop's.
+  const totals = (snapshot?.salesByLocation
+    ? (user?.locationId ? snapshot.salesByLocation[user.locationId] : undefined)
+    : snapshot?.sales) ?? noSales;
   const sales = snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId && isSaleOrReturn(movement)) ?? [];
 
   const send = async (attempt: RetailAttempt) => {
