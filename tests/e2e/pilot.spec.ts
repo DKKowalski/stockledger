@@ -175,7 +175,7 @@ test('rejects changes made from the public demo', async ({ page }) => {
 });
 
 test('contains wide data tables within the mobile viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 844 });
   await signIntoDemo(page);
 
   for (const [path, heading] of [['/movements', 'Stock movements'], ['/team', 'Team']] as const) {
@@ -186,7 +186,7 @@ test('contains wide data tables within the mobile viewport', async ({ page }) =>
     await expect(page).toHaveURL(path);
     // The previous page's table can still be on screen here, so wait for this page and its rows.
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.table-wrap')]
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[data-slot="table-container"], .table-wrap')]
       .some((table) => table.scrollWidth > table.clientWidth))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
   }

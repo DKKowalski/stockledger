@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../auth-context';
 import { useInventoryStore } from '../../app/inventory-store';
+import { Button } from '../../components/ui/button';
 import { safeErrorMessage } from '../../lib/user-facing-error';
 export type OperationRecord = {
   request: {
@@ -162,46 +163,49 @@ export function OperationButtons({
 }) {
   const status = operation.record?.request?.status;
   return (
-    <div className="form-actions">
+    <div className="flex flex-wrap gap-3">
       {status === 'prepared' && canApply && (
-        <button
+        <Button
           type="button"
-          className="button"
+          className="h-11 px-4 transition-none scale-none! hover:bg-accent-foreground"
           disabled={operation.busy}
           onClick={() => void operation.resolve('apply')}
         >
           Confirm record
-        </button>
+        </Button>
       )}
       {(!status || status === 'prepared') && (
         <>
-          <button
+          <Button
             type="button"
-            className="button secondary"
+            variant="outline"
+            className="h-11 px-4 transition-none scale-none!"
             disabled={operation.busy}
             onClick={() => void operation.resolve('check')}
           >
             Check request status
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="button secondary"
+            variant="outline"
+            className="h-11 px-4 transition-none scale-none!"
             disabled={operation.busy}
             onClick={() => void operation.resolve('cancel')}
           >
             Cancel request
-          </button>
+          </Button>
         </>
       )}
       {status && status !== 'prepared' && (
-        <button
+        <Button
           type="button"
-          className="button secondary"
+          variant="outline"
+          className="h-11 px-4 transition-none scale-none!"
           disabled={operation.busy}
           onClick={() => void operation.resolve('continue')}
         >
           Continue
-        </button>
+        </Button>
       )}
     </div>
   );
