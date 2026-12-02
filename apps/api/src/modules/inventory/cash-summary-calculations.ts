@@ -10,6 +10,7 @@ type PaymentRecord = {
   method: string | null;
   unitPriceCents: number | null;
   quantity: number;
+  correctsMovementId?: string | null;
 };
 
 const saleMethods = new Map<string, 'cash' | 'momo' | 'unpaid'>([
@@ -37,7 +38,10 @@ export function buildCashSummary(locations: readonly CashSummaryLocation[], reco
     const summary = byLocation.get(record.locationId);
     const value = saleValue(record);
     if (!summary || !value) continue;
-    if (value.direction === -1) {
+    if (value.correction) {
+      // A mistaken sale undone: it was never money in, so it comes off sales under its sale's note.
+      summary.sales[saleMethods.get(record.method ?? '') ?? 'notRecorded'] -= value.valueCents;
+    } else if (value.direction === -1) {
       summary.refunds[refundMethods.get(record.method ?? '') ?? 'notRecorded'] += value.valueCents;
       summary.returnIds.add(record.recordId);
     } else {

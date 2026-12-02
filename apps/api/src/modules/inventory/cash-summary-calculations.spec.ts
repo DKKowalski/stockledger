@@ -33,8 +33,16 @@ describe('buildCashSummary', () => {
     ])).toMatchObject([{ sales: { cash: 1_050 }, refunds: { cash: 750 }, salesCount: 1, returnsCount: 1, expectedCashCents: 300 }]);
   });
 
+  it('takes a sale correction off sales under its sale\'s note, never as a refund', () => {
+    const correction = { ...refund(null, 125, 2), correctsMovementId: 'mistaken-sale' };
+    expect(buildCashSummary([shop], [sale(null, 125, 3), sale('cash', 800), correction])).toMatchObject([{
+      sales: { cash: 800, notRecorded: 125 }, refunds: { cash: 0, notRecorded: 0 }, salesCount: 2, returnsCount: 0, expectedCashCents: 800,
+    }]);
+  });
+
   it('always reconciles with net sales: sales minus refunds per shop', () => {
     const records = [
+      { ...refund(null, 125, 1), correctsMovementId: 'mistaken-sale' },
       sale('cash', 800), sale('momo', 550, 2), sale('unpaid', 225), sale(null, 125, 3), sale(null, null, 2),
       refund('cash', 250), refund('store_credit', 120, 2), refund('none', 90), refund(null, 60),
       { ...sale('cash', 999), type: 'purchase' }, { ...refund('cash', 999), type: 'damage' },

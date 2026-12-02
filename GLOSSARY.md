@@ -12,8 +12,12 @@ _Avoid_: Order, transaction
 Goods a customer brings back from an earlier sale, taken back at that sale's recorded price on the day the return is recorded.
 _Avoid_: Refund (that is the money side), reversal
 
+**Sale correction**:
+Undoing a sale that was recorded by mistake: its goods go back into stock and its price comes off sales on the day the correction is recorded. It is not a customer return and has no refund.
+_Avoid_: Deleting a sale, reversal, void
+
 **Net sales**:
-Sales minus customer returns, at their recorded prices, for a set of places and days. Every sales figure in the app (Profit, Finance, a shop's totals, the cash summary) is net sales.
+Sales minus sale corrections and customer returns, at their recorded prices, for a set of places and days. Every sales figure in the app (Profit, Finance, a shop's totals, the cash summary) is net sales.
 _Avoid_: Revenue, takings, turnover
 
 **Payment note**:

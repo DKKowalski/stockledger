@@ -300,7 +300,7 @@ export function MovementsPage() {
               {rows.map((movement) => <TableRow key={movement.id} className="transition-none!">
                 <TableCell>{calendarDate(movement.movementDate)}</TableCell>
                 <TableCell><b>{movement.item?.name ?? 'Deleted item'}</b>{movement.note && <span className="mt-1 block max-w-56 text-xs wrap-anywhere whitespace-normal text-muted-foreground">{movement.note}</span>}</TableCell>
-                <TableCell>{movement.correctsMovementId ? 'Purchase correction' : movementMeta[movement.type].label}</TableCell>
+                <TableCell>{movement.correctsMovementId ? (movement.type === 'return_in' ? 'Sale correction' : 'Purchase correction') : movementMeta[movement.type].label}</TableCell>
                 <TableCell>{movement.destination ? `${movement.location?.name ?? 'Unknown'} → ${movement.destination.name}` : movement.location?.name ?? 'Unknown'}</TableCell>
                 <TableCell>{movement.reference || suppliers.find((supplier) => supplier.id === movement.supplierId)?.name || '—'}</TableCell>
                 <TableCell className={`${numericClass} ${movement.sign === 1 ? 'text-success' : 'text-destructive'}`}>{movement.sign === 1 ? '+' : '−'}{movement.quantity}</TableCell>

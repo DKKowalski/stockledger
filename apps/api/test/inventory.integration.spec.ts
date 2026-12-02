@@ -471,6 +471,29 @@ describe('inventory transactions with PostgreSQL', () => {
     await expect(service.deleteMovement(f.admin.id, f.company.id, adjustment!.id)).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('records a sale correction as an undone sale, not a customer return', async () => {
+    const f = await fixture(5);
+    await transfer(f, 5);
+    const sale = await service.createMovement(f.attendant.id, f.company.id, {
+      itemId: f.item.id, locationId: f.shop.id, type: Type.SALE, quantity: 3, movementDate,
+    });
+    const { correctionId } = await service.deleteMovement(f.admin.id, f.company.id, sale.id) as { correctionId: string };
+    const correction = (await db.orm.public.StockMovement.first({ id: correctionId }))!;
+    expect(correction).toMatchObject({ type: Type.RETURN_IN, quantity: 3, relatedMovementId: sale.id, correctsMovementId: sale.id, unitPriceCents: 175 });
+
+    // Over both days the mistaken sale nets to nothing, and nothing counts as a customer return.
+    const report = await service.profitability(f.admin.id, f.company.id, { days: 30, from: movementDate, to: correction.movementDate, locationId: f.shop.id });
+    expect(report.summary).toMatchObject({ netSalesCents: 0, cogsCents: 0, unitsSold: 0, unitsReturned: 0, returnsCents: 0 });
+    // On the correction day it comes off sales under the sale's note (none for a Sell-page sale), never as a refund.
+    const cash = await service.cashSummary(f.admin.id, f.company.id, { date: correction.movementDate, locationId: f.shop.id });
+    expect(cash.locations).toMatchObject([{ sales: { notRecorded: -525 }, refunds: { cash: 0, momo: 0, storeCredit: 0, notRefunded: 0, notRecorded: 0 }, returnsCount: 0 }]);
+
+    await expect(service.deleteMovement(f.admin.id, f.company.id, sale.id)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.createMovement(f.admin.id, f.company.id, {
+      itemId: f.item.id, locationId: f.shop.id, type: Type.RETURN_IN, quantity: 1, relatedMovementId: sale.id, movementDate,
+    })).rejects.toBeInstanceOf(ConflictException);
+  });
+
   it('links customer returns to the original sale and subtracts them from profit', async () => {
     const f = await fixture(5);
     await transfer(f, 5);

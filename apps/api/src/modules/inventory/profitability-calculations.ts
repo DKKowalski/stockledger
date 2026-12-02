@@ -98,6 +98,7 @@ export function buildProfitability(
     const line = lineFor(movement);
     const { direction, valueCents } = effect;
     if (direction === 1) line.unitsSold += movement.quantity;
+    else if (effect.correction) line.unitsSold -= movement.quantity;
     else { line.unitsReturned += movement.quantity; line.returnsCents += valueCents; }
     line.netSalesCents += direction * valueCents;
     if (effect.costed) {

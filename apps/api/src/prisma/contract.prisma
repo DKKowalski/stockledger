@@ -477,7 +477,9 @@ model StockMovement {
   @@unique([companyId, id])
   @@unique([companyId, correctsMovementId])
   @@check(expression: "cost_total_cents IS NULL OR (cost_total_cents >= 0 AND unit_cost_cents IS NOT NULL)", name: "stock_movement_total_cost_valid")
-  @@check(expression: "corrects_movement_id IS NULL OR (type = 'return_out' AND unit_price_cents IS NULL AND unit_cost_cents IS NOT NULL AND corrects_movement_id <> id)", name: "stock_movement_correction_valid")
+  // A purchase correction sends the receipt's stock back (return_out). A sale correction takes the mistaken sale's
+  // stock back (return_in) and stays linked to that sale, so returnable quantity still counts it.
+  @@check(expression: "corrects_movement_id IS NULL OR (corrects_movement_id <> id AND ((type = 'return_out' AND unit_price_cents IS NULL AND unit_cost_cents IS NOT NULL) OR (type = 'return_in' AND related_movement_id = corrects_movement_id)))", name: "stock_movement_correction_valid")
   @@check(expression: "quantity > 0", name: "stock_movement_quantity_positive")
   @@check(expression: "unit_price_cents IS NULL OR (type IN ('sale', 'return_in') AND unit_price_cents >= 0)", name: "stock_movement_sale_price_valid")
   @@check(expression: "unit_cost_cents IS NULL OR unit_cost_cents >= 0", name: "stock_movement_unit_cost_nonnegative")
