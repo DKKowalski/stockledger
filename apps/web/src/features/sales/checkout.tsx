@@ -1,6 +1,5 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductPicker } from '../../components/ui/product-picker';
-import { companyDay } from '../../lib/date-range';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../../api';
 import { useAuth } from '../../auth-context';
@@ -97,9 +96,8 @@ export function Checkout({ enabled }: { enabled: boolean }) {
       }
       const generation = localStorage.getItem(generationKey(user)) ?? '';
       const preview = await api.quotePricingPreview(accessToken, lines);
-      const movementDate = companyDay(settings?.timeZone);
       setCompleted(null);
-      const nextQuote = await api.saleQuote(accessToken, { locationId: user.locationId ?? undefined, movementDate, lines: lines.map(choice => {
+      const nextQuote = await api.saleQuote(accessToken, { locationId: user.locationId ?? undefined, lines: lines.map(choice => {
         const line = preview.lines.find(p => p.itemId === choice.itemId);
         const item = snapshot?.items.find(p => p.id === choice.itemId);
         if (!line || item?.sellingPriceCents == null) throw new Error('Ask an administrator to set a selling price for each basket item.');

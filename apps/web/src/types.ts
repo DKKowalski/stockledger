@@ -192,7 +192,8 @@ export type PricingQuote = {
   }>;
 };
 
-export type SaleQuoteInput = { locationId?: string; movementDate: string; lines: Array<{ itemId: string; quantity: number; quantityUnit?: 'base' | 'package'; expectedVersion: number; expectedRetailPriceCents: number }> };
+// The server dates a quote on the company's business day; checkout never sends a date.
+export type SaleQuoteInput = { locationId?: string; movementDate?: string; lines: Array<{ itemId: string; quantity: number; quantityUnit?: 'base' | 'package'; expectedVersion: number; expectedRetailPriceCents: number }> };
 export type SaleQuote = Omit<PricingQuote, 'previewOnly' | 'canComplete' | 'currency'> & { currency: Currency; canComplete: true; developmentOnly: true; quoteToken: string; expiresAt: string; movementDate: string };
 export type SaleTender = { method: 'cash' | 'momo' | 'unpaid'; amountReceivedCents: number };
 export type CompletedSale = {

@@ -11,10 +11,11 @@ import type { MovementRecord } from './inventory-calculations.js';
 import { lowestBalanceFrom } from './inventory-calculations.js';
 import { hybridPricingSwitchedOn } from './hybrid-pricing.js';
 import { PricingPreviewService } from './pricing-preview.service.js';
-import { CompleteSaleDto, SaleQuoteDto } from './dto/sale.dto.js';
+import { CompleteSaleDto, type DatedSaleQuote, SaleQuoteDto } from './dto/sale.dto.js';
+import { calendarDay } from '../../common/date-range.js';
 
 type Actor = { id: string; role: string; locationId: string | null };
-type QuoteEnvelope = { version: 1; companyId: string; userId: string; locationId: string; currency: string; expiresAt: number; input: SaleQuoteDto; fingerprint: string };
+type QuoteEnvelope = { version: 1; companyId: string; userId: string; locationId: string; currency: string; expiresAt: number; input: DatedSaleQuote; fingerprint: string };
 const varchar = <N extends number>(value: string) => value as Varchar<N>;
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 // Explicit bounded integer-cent contract. Never round or overflow a database money field.
@@ -82,7 +83,7 @@ export class SaleCompletionService {
     } catch { throw new ConflictException('The sale quote is invalid or expired. Review a new quote'); }
   }
 
-  private async calculate(tx: PrismaTransaction, userId: string, companyId: string, input: SaleQuoteDto) {
+  private async calculate(tx: PrismaTransaction, userId: string, companyId: string, input: DatedSaleQuote) {
     const company = await tx.orm.public.Company.first({ id: companyId });
     if (!company) throw new UnauthorizedException('Business no longer exists');
     if (company.allowNegativeStock) throw new ConflictException('Checkout needs negative stock switched off in Settings');
@@ -118,11 +119,13 @@ export class SaleCompletionService {
     return { ...quote, lines, cogsCents, fingerprint };
   }
 
-  async quote(userId: string, companyId: string, input: SaleQuoteDto) {
-    input = { ...input, lines: input.lines.map((line) => ({ ...line, itemId: line.itemId.toLowerCase() })) };
+  async quote(userId: string, companyId: string, body: SaleQuoteDto) {
     return this.prisma.withCompany(companyId, async (tx) => {
       const actor = await this.actor(tx, userId, companyId, true);
-      await this.sellingShop(tx, companyId, actor, input.locationId);
+      await this.sellingShop(tx, companyId, actor, body.locationId);
+      // Checkout leaves the date out: the quote, and so the sale, is dated on the company's business day.
+      const movementDate = body.movementDate ?? calendarDay(new Date(), (await tx.orm.public.Company.first({ id: companyId }))?.timeZone);
+      const input: DatedSaleQuote = { ...body, movementDate, lines: body.lines.map((line) => ({ ...line, itemId: line.itemId.toLowerCase() })) };
       const result = await this.calculate(tx, userId, companyId, input);
       const expiresAt = Date.now() + 10 * 60_000;
       const envelope: QuoteEnvelope = { version: 1, companyId, userId, locationId: actor.locationId!, currency: result.currency, expiresAt, input, fingerprint: result.fingerprint };

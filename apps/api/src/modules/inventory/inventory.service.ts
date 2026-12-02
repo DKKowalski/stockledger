@@ -685,7 +685,9 @@ export class InventoryService {
       await this.lockCompanyCurrency(tx, companyId);
       await this.lockItem(tx, companyId, body.itemId);
       await assertLegacyItem(tx,companyId,body.itemId);
-      const movement = await this.recordMovement(tx, actor, body);
+      // Dated after the request check, so a retry hashes the same body and replays the original sale.
+      const movementDate = body.movementDate ?? calendarDay(new Date(), (await tx.orm.public.Company.first({ id: companyId }))?.timeZone);
+      const movement = await this.recordMovement(tx, actor, { ...body, movementDate });
       if (key) {
         await tx.orm.public.RetailSaleRequest.create({ companyId, idempotencyKey: key,
           createdByUserId: userId, locationId: actor.locationId!, requestHash, result: movement });
@@ -694,7 +696,7 @@ export class InventoryService {
     });
   }
 
-  private async recordMovement(tx: PrismaTransaction, actor: Actor, body: CreateMovementDto & { correctsMovementId?: string }) {
+  private async recordMovement(tx: PrismaTransaction, actor: Actor, body: CreateMovementDto & { movementDate: string; correctsMovementId?: string }) {
     const scope = await this.scope(tx, actor.companyId, body.itemId);
     const company = await tx.orm.public.Company.first({ id: actor.companyId });
     if (!company) throw new UnauthorizedException('Business no longer exists');

@@ -1,6 +1,5 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductPicker } from '../../components/ui/product-picker';
-import { companyDay } from '../../lib/date-range';
 import { isSaleOrReturn, noSales } from '../../lib/presentation';
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -69,7 +68,7 @@ function readRetailAttempt(key: string): RetailAttempt | null {
 function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: () => void; basketAvailable?: boolean }) {
   const { accessToken, user } = useAuth();
   const { snapshot, mutate, busy } = useInventoryStore();
-  const { money, calendarDate, terms, settings } = useCompanySettings();
+  const { money, calendarDate, terms } = useCompanySettings();
   const saleAction = useAsyncActionState();
   const storageKey = retailStorageKey(user!);
   const generationKey = `${storageKey}:generation`;
@@ -146,7 +145,7 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
           if (!selected || unitPriceCents == null) return null;
           const next: RetailAttempt = { body: {
             itemId: selected.item.id, locationId: user.locationId!, type: 'sale', quantity: Number(form.quantity),
-            expectedUnitPriceCents: unitPriceCents, movementDate: companyDay(settings?.timeZone), idempotencyKey: crypto.randomUUID(),
+            expectedUnitPriceCents: unitPriceCents, idempotencyKey: crypto.randomUUID(),
           }, itemName: selected.item.name, unit: selected.item.unit };
           // Save before sending. Reloads and other tabs must reuse this exact intent.
           const nextGeneration = crypto.randomUUID();
