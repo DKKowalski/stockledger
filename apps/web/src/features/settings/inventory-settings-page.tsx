@@ -5,7 +5,6 @@ import { api } from '../../api';
 import { useCompanySettings } from '../../app/company-settings-store';
 import { useAuth } from '../../auth-context';
 import { PageHeader, Panel } from '../../components/inventory-ui';
-import { StockLedgerMark } from '../../components/stockledger-mark';
 import { InputControl } from '../../components/ui/input-control';
 import { SelectControl } from '../../components/ui/select-control';
 import type { InventorySettings, Place } from '../../types';
@@ -14,7 +13,7 @@ import { SettingsSaveBar } from './settings-save-bar';
 
 export function InventorySettingsPage() {
   const { accessToken } = useAuth();
-  const { settings, loading, error, saveInventory } = useCompanySettings();
+  const { settings, error, saveInventory } = useCompanySettings();
   const [locations, setLocations] = useState<Place[]>([]);
   const [locationsError, setLocationsError] = useState<string | null>(null);
 
@@ -25,8 +24,6 @@ export function InventorySettingsPage() {
     });
   }, [accessToken]);
 
-  if (loading && !settings) return <div className="empty page-state"><StockLedgerMark animated size={40} /><p>Loading inventory settings</p></div>;
-  if (!settings) return <><PageHeader title="Inventory settings" /><div className="form-error settings-page-error">{error ?? 'Inventory settings are not available'}</div></>;
 
   return <InventorySettingsForm key={JSON.stringify(settings)} initial={settings} locations={locations} loadError={error ?? locationsError} save={saveInventory} />;
 }

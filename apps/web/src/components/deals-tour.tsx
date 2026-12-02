@@ -120,7 +120,7 @@ export function DealsAttendantNotice() {
   const { settings } = useCompanySettings();
   const key = user ? storageKey(user.id, 'deals-attendant') : null;
   const [seen, setSeen] = useState(() => (key ? readSeen(key) : true));
-  if (seen || !settings?.hybridPricingEnabled) return null;
+  if (seen || !settings.hybridPricingEnabled) return null;
   const close = () => { if (key) markSeen(key); setSeen(true); };
   return <section className="whats-new is-short" aria-labelledby="attendant-deals-title">
     <div>

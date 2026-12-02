@@ -46,7 +46,7 @@ export function FinancePage() {
 function FinanceWorkspacePage() {
   const { accessToken, user, signOut } = useAuth();
   const { settings, calendarDate } = useCompanySettings();
-  const today = companyDay(settings?.timeZone);
+  const today = companyDay(settings.timeZone);
   const thisYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(thisYear);
   const [monthNumber, setMonthNumber] = useState(today.slice(5, 7));
@@ -88,7 +88,7 @@ function FinanceWorkspacePage() {
   const headerPeriod = view === 'month' ? selectedMonth : loaded?.yearly;
   const span = (from: string, to: string) => {
     const end = calendarDate(to);
-    if (settings?.dateFormat !== 'day_month_year') return `${calendarDate(from)} to ${end}`;
+    if (settings.dateFormat !== 'day_month_year') return `${calendarDate(from)} to ${end}`;
     return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : calendarDate(from).replace(/ \d{4}$/, '')} to ${end}`;
   };
   const periodLabel = !headerPeriod ? '' : headerPeriod.status === 'complete' ? `For the ${view === 'month' ? 'month' : 'year'} ended ${calendarDate(headerPeriod.to)}`

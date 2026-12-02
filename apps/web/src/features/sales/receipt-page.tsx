@@ -29,16 +29,16 @@ export function ReceiptPage() {
   const money=(amount:number)=>formatMoney(amount,sale!.currency);
   const payment = !sale?.tenderMethod ? 'Payment not recorded' : sale.tenderMethod==='unpaid' ? 'Unpaid — full amount due' : sale.tenderMethod==='momo' ? 'MoMo — recorded manually' : 'Cash — recorded manually';
   const shop=snapshot?.locations.find(l=>l.id===sale?.locationId)?.name;
-  const text=sale?[settings?.name??'Customer receipt',shop??'',`Sale ${sale.id}`,calendarDate(sale.movementDate),...sale.lines.map(l=>`${l.itemName}: ${l.quantity} ${l.baseUnit} — ${money(l.totalCents)}`),`Total: ${money(sale.totalCents)}`,payment,...(sale.amountReceivedCents==null?[]:[`Received: ${money(sale.amountReceivedCents)}`]),...(sale.changeCents==null?[]:[`Change to give: ${money(sale.changeCents)}`]),'Manual payment record. No payment provider verification.'].filter(Boolean).join('\n'):'';
+  const text=sale?[settings.name??'Customer receipt',shop??'',`Sale ${sale.id}`,calendarDate(sale.movementDate),...sale.lines.map(l=>`${l.itemName}: ${l.quantity} ${l.baseUnit} — ${money(l.totalCents)}`),`Total: ${money(sale.totalCents)}`,payment,...(sale.amountReceivedCents==null?[]:[`Received: ${money(sale.amountReceivedCents)}`]),...(sale.changeCents==null?[]:[`Change to give: ${money(sale.changeCents)}`]),'Manual payment record. No payment provider verification.'].filter(Boolean).join('\n'):'';
   const disclosure=sale?`${sale.tenderMethod==='unpaid'?'No payment has been recorded.':!sale.tenderMethod?'This receipt records the sale. Payment was not recorded.':'Payment was recorded manually by the shop. No payment provider verification is included.'} Returns and refunds are recorded separately.`:'';
   const makePdf=async()=>{
     const {createReceiptPdf}=await import('./receipt-pdf');
-    const blob=await createReceiptPdf({sale:sale!,companyName:settings?.name??'Customer receipt',shop,dateLabel:calendarDate(sale!.movementDate),payment,disclosure,money});
+    const blob=await createReceiptPdf({sale:sale!,companyName:settings.name??'Customer receipt',shop,dateLabel:calendarDate(sale!.movementDate),payment,disclosure,money});
     return new File([blob],`receipt-${sale!.id}.pdf`,{type:'application/pdf'});
   };
   // Build the PDF once the receipt is on screen: phone browsers only allow sharing straight after the tap.
   const [ready,setReady]=useState<{id:string;file:File}|null>(null);
-  const readyKey=sale?`${sale.id}|${settings?.name??''}|${shop??''}`:'';
+  const readyKey=sale?`${sale.id}|${settings.name??''}|${shop??''}`:'';
   useEffect(()=>{
     if(!sale) return;
     let active=true;
@@ -67,7 +67,7 @@ export function ReceiptPage() {
     <div className="receipt-screen-only"><PageHeader title="Customer receipt" actions={<NavLink className={buttonVariants({ variant: 'outline', className: 'h-11 px-4' })} to="/sell">Back to Sell</NavLink>} /></div>
     {error?<Alert variant="destructive"><AlertDescription>{error}</AlertDescription><div className="mt-2"><Button type="button" variant="outline" className="h-11 px-4" onClick={()=>{setLoaded(null);setGeneration(g=>g+1);}}>Retry receipt</Button></div></Alert>:!sale?<p role="status">Loading receipt</p>:<>
       <Card role="article" aria-label="Customer receipt" className="customer-receipt mx-auto w-full max-w-[680px] gap-0 p-6 max-sm:p-[18px] print:ring-0">
-        <h2 className="text-[22px] font-semibold">{settings?.name??'Customer receipt'}</h2>{shop&&<p className="mt-2">{shop}</p>}
+        <h2 className="text-[22px] font-semibold">{settings.name??'Customer receipt'}</h2>{shop&&<p className="mt-2">{shop}</p>}
         <p className="receipt-reference mt-2 text-[13px] [overflow-wrap:anywhere]">Sale {sale.id}</p><p className="mt-2">{calendarDate(sale.movementDate)}</p>
         <ul className="my-5">{sale.lines.map(line=><li key={line.id} className="flex justify-between gap-4 border-t border-border py-3.5"><div className="grid min-w-0 gap-1.5 [overflow-wrap:anywhere]"><b>{line.itemName}</b><span className="text-sm leading-relaxed text-muted-foreground">{line.quantity} {line.baseUnit}</span></div><strong className="whitespace-nowrap">{money(line.totalCents)}</strong></li>)}</ul>
         <dl className="checkout-totals">{sale.automaticDiscountCents>0&&<><div><dt>Before discounts</dt><dd>{money(sale.grossSalesCents)}</dd></div><div><dt>Discount</dt><dd>− {money(sale.automaticDiscountCents)}</dd></div></>}<div className="checkout-pay"><dt>Total</dt><dd>{money(sale.totalCents)}</dd></div></dl>

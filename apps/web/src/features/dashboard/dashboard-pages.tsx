@@ -86,7 +86,7 @@ function useCashSummary(date: string, locationId?: string) {
 
 function ShopTodayCash() {
   const { settings, money } = useCompanySettings();
-  const today = companyDay(settings?.timeZone);
+  const today = companyDay(settings.timeZone);
   const [selectedDate, setSelectedDate] = useState<string>();
   const date = selectedDate ?? today;
   const { locations, status } = useCashSummary(date);
@@ -177,7 +177,7 @@ function OwnerTodayMoney() {
   const { accessToken } = useAuth();
   const { snapshot, locationId } = useInventoryStore();
   const { settings, money, calendarDate } = useCompanySettings();
-  const today = companyDay(settings?.timeZone);
+  const today = companyDay(settings.timeZone);
   const cash = useCashSummary(today, locationId ?? undefined);
   const [answer, setAnswer] = useState<{ scope: string; report: Profitability } | null>(null);
   const [failed, setFailed] = useState(false);

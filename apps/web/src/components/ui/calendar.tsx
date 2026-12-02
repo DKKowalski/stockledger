@@ -38,7 +38,7 @@ const subscribe = (notify: () => void) => {
 export function Calendar({ range = false, ...props }: DayPickerProps & { range?: boolean }) {
   const { settings } = useCompanySettings();
   const phone = useSyncExternalStore(subscribe, () => window.matchMedia('(max-width: 640px)').matches, () => false);
-  const today = parseCalendarDate(companyDay(settings?.timeZone))!;
+  const today = parseCalendarDate(companyDay(settings.timeZone))!;
   return <DayPicker className="stock-calendar" weekStartsOn={1} captionLayout="dropdown" navLayout="around" numberOfMonths={range && !phone ? 2 : 1} fixedWeeks today={today} startMonth={new Date(1900, 0)} endMonth={new Date(today.getFullYear() + 20, 11)} components={{ DayButton: CalendarDayButton, Dropdown: CalendarDropdown, Chevron: CalendarChevron }} {...props} />;
 }
 

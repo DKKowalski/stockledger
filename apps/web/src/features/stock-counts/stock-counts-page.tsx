@@ -20,7 +20,7 @@ export function StockCountsPage() {
   const countAction = useAsyncActionState();
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [counts, setCounts] = useState<StockCount[] | null>(null);
-  const [form, setForm] = useState({ itemId: '', locationId: '', countedQuantity: '', countedAt: companyDay(settings?.timeZone), note: '' });
+  const [form, setForm] = useState({ itemId: '', locationId: '', countedQuantity: '', countedAt: companyDay(settings.timeZone), note: '' });
   const items = snapshot?.items.filter((item) => item.isActive) ?? [];
   const places = snapshot?.locations ?? [];
   const previewKey = `${form.itemId}:${form.locationId}:${form.countedAt}`;
@@ -79,7 +79,7 @@ export function StockCountsPage() {
         <label><span>Ledger quantity</span><InputControl readOnly value={expected === null ? form.itemId && form.locationId ? 'Loading quantity for count date' : `Select an ${terms.item} and place` : String(expected)} /></label>
         <label><span>Counted quantity</span><InputControl type="number" min="0" required value={form.countedQuantity} onValueChange={(countedQuantity) => setForm({ ...form, countedQuantity })} /></label>
         <label><span>Count date</span><DatePicker label="Count date" required value={form.countedAt} onValueChange={(countedAt) => setForm({ ...form, countedAt })} /></label>
-        <label><span>Reason or note</span><InputControl maxLength={500} required={Boolean(settings?.requireAdjustmentReason && variance !== null && variance !== 0)} value={form.note} onValueChange={(note) => setForm({ ...form, note })} /></label>
+        <label><span>Reason or note</span><InputControl maxLength={500} required={Boolean(settings.requireAdjustmentReason && variance !== null && variance !== 0)} value={form.note} onValueChange={(note) => setForm({ ...form, note })} /></label>
         <div className={`stock-count-variance ${variance === null || variance === 0 ? '' : variance > 0 ? 'positive' : 'negative'}`}><span>Variance</span><strong>{variance === null ? '—' : `${variance > 0 ? '+' : ''}${variance}`}</strong></div>
         <AsyncActionButton disabled={busy || !items.length || expected === null} idleLabel="Save count" pendingLabel="Saving" state={countAction.state} successLabel="Count saved" />
       </form>

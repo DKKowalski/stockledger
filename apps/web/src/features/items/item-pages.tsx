@@ -21,7 +21,7 @@ export function SpreadsheetImportPanel({ onClose }: { onClose: () => void }) {
   const { snapshot, mutate, busy } = useInventoryStore();
   return <Panel title="Import inventory" subtitle="Upload Excel or CSV. StockLedger validates every row before saving anything." className="spreadsheet-import-panel">
     <button aria-label="Close spreadsheet import" className="spreadsheet-import-close" onClick={onClose} type="button"><X size={16} /></button>
-    <SpreadsheetImportForm busy={busy} defaultLocationId={settings?.defaultLocationId} formatMoney={money} locations={snapshot?.locations ?? []} onImport={(locationId, rows, fileName) => {
+    <SpreadsheetImportForm busy={busy} defaultLocationId={settings.defaultLocationId} formatMoney={money} locations={snapshot?.locations ?? []} onImport={(locationId, rows, fileName) => {
       if (!accessToken) return Promise.reject(new Error('Your session has expired'));
       return mutate(
         () => api.importItems(accessToken, { locationId, rows, fileName }),
@@ -67,7 +67,7 @@ export function AddItemPanel({ onClose }: { onClose: () => void }) {
   const { settings, terms } = useCompanySettings();
   const categories = useCategories();
   const addAction = useAsyncActionState();
-  const defaults = (category = '') => ({ sku: '', name: '', category, unit: settings?.defaultUnit ?? 'pcs', reorderLevel: String(settings?.defaultReorderLevel ?? 10), unitCost: '0', sellingPrice: '', openingStock: '0', locationId: settings?.defaultLocationId ?? '' });
+  const defaults = (category = '') => ({ sku: '', name: '', category, unit: settings.defaultUnit, reorderLevel: String(settings.defaultReorderLevel), unitCost: '0', sellingPrice: '', openingStock: '0', locationId: settings.defaultLocationId ?? '' });
   const [form, setForm] = useState(() => defaults());
   const [added, setAdded] = useState(0);
   const change = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));

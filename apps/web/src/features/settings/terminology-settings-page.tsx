@@ -3,15 +3,12 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useCompanySettings } from '../../app/company-settings-store';
 import { PageHeader, Panel } from '../../components/inventory-ui';
-import { StockLedgerMark } from '../../components/stockledger-mark';
 import type { CompanySettings, TerminologySettings } from '../../types';
 import { SettingsNavigation } from './settings-navigation';
 import { SettingsSaveBar } from './settings-save-bar';
 
 export function TerminologySettingsPage() {
-  const { settings, loading, error, saveTerminology } = useCompanySettings();
-  if (loading && !settings) return <div className="empty page-state"><StockLedgerMark animated size={40} /><p>Loading terminology</p></div>;
-  if (!settings) return <><PageHeader title="Workspace words" /><div className="form-error settings-page-error">{error ?? 'Terminology settings are not available'}</div></>;
+  const { settings, saveTerminology } = useCompanySettings();
   return <TerminologyForm key={`${settings.shopTerm}:${settings.warehouseTerm}:${settings.itemTerm}`} settings={settings} save={saveTerminology} />;
 }
 

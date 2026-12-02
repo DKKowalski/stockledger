@@ -46,7 +46,7 @@ function ExactCostWorkspace() {
   const [value, setValue] = useState('');
   const [quantity, setQuantity] = useState('');
   const [locationId, setLocationId] = useState('');
-  const [date, setDate] = useState(companyDay(settings?.timeZone));
+  const [date, setDate] = useState(companyDay(settings.timeZone));
   const [reference, setReference] = useState('');
   const [reason, setReason] = useState('');
   const [free, setFree] = useState(false);

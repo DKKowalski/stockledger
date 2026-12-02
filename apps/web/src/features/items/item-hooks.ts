@@ -11,7 +11,7 @@ export function usePricingPreviewAvailable() {
   const { accessToken } = useAuth();
   const { settings } = useCompanySettings();
   const [available, setAvailable] = useState<boolean | null>(null);
-  const switchedOn = settings?.hybridPricingEnabled;
+  const switchedOn = settings.hybridPricingEnabled;
   useEffect(() => {
     let active = true;
     if (accessToken) void api.pricingPreviewStatus(accessToken).then((status) => {
