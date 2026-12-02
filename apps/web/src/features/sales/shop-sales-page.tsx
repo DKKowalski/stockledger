@@ -1,6 +1,7 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductPicker } from '../../components/ui/product-picker';
 import { companyDay } from '../../lib/date-range';
+import { salesTotals } from '../../lib/sales-totals';
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Checkout, hasPendingSale } from './checkout';
@@ -98,7 +99,8 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
   const selected = stocked.find((position) => position.item.id === form.itemId);
   const unitPriceCents = recovery.pending?.body.expectedUnitPriceCents ?? selected?.item.sellingPriceCents;
   const totalCents = unitPriceCents == null || !form.quantity ? null : unitPriceCents * Number(form.quantity);
-  const sales = snapshot?.periodMovements.filter((movement) => movement.type === 'sale' && movement.locationId === user?.locationId) ?? [];
+  const totals = salesTotals(snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId) ?? []);
+  const sales = totals.activity;
 
   const send = async (attempt: RetailAttempt) => {
     if (!accessToken) return;
@@ -180,12 +182,13 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
       </CardContent>
     </Card>
     <Card className="mt-4">
-      <CardHeader><CardTitle><h2 className="text-base font-semibold">{`Sales in selected period (${sales.length})`}</h2></CardTitle></CardHeader>
+      <CardHeader><CardTitle><h2 className="text-base font-semibold">{`${totals.unitsReturned ? 'Sales and returns' : 'Sales'} in selected period (${sales.length})`}</h2></CardTitle></CardHeader>
       <CardContent className="grid gap-4 px-0">
         <div className="px-4"><InventoryDateRangeFilter /></div>
+        {totals.unitsReturned > 0 && <p className="px-4 text-sm text-muted-foreground" role="status">Net sales <b className="text-foreground tabular-nums">{money(totals.netSalesCents)}</b> after {totals.unitsReturned} returned {totals.unitsReturned === 1 ? 'unit' : 'units'} ({money(totals.returnsCents)}).</p>}
         {sales.length ? <Table containerProps={{ tabIndex: 0, role: 'region', 'aria-label': 'Scrollable table' }}>
           <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>{terms.Item}</TableHead><TableHead className="num">Qty</TableHead><TableHead className="num">Unit price</TableHead><TableHead className="num">Total</TableHead></TableRow></TableHeader>
-          <TableBody>{sales.map((sale) => <TableRow key={sale.id}><TableCell>{calendarDate(sale.movementDate)}</TableCell><TableCell><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{sale.item?.sku}</small></TableCell><TableCell className="num negative">−{sale.quantity}</TableCell><TableCell className="num">{sale.unitPriceCents == null ? 'Not recorded' : money(sale.unitPriceCents)}</TableCell><TableCell className="num">{sale.saleTotalCents == null ? 'Not recorded' : money(sale.saleTotalCents)}</TableCell></TableRow>)}</TableBody>
+          <TableBody>{sales.map((sale) => { const returned = sale.type === 'return_in'; return <TableRow key={sale.id}><TableCell>{calendarDate(sale.movementDate)}</TableCell><TableCell><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned ? 'Customer return' : sale.item?.sku}</small></TableCell><TableCell className={`num ${returned ? 'positive' : 'negative'}`}>{returned ? '+' : '−'}{sale.quantity}</TableCell><TableCell className="num">{sale.unitPriceCents == null ? 'Not recorded' : money(sale.unitPriceCents)}</TableCell><TableCell className="num">{sale.saleTotalCents == null ? 'Not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</TableCell></TableRow>; })}</TableBody>
         </Table> : <EmptyState text={`No sales recorded at this ${terms.shop} yet.`} />}
       </CardContent>
     </Card>
