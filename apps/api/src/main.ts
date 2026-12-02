@@ -1,8 +1,10 @@
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from './app.module.js';
+import { waitForDatabase } from './prisma/wait-for-database.js';
 
 async function bootstrap() {
+  await waitForDatabase();
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
