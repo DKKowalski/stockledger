@@ -109,7 +109,7 @@ it('conserves a normal pool through grouped checkout and original-allocation ret
   const source=await request(`/sale-returns/sources/grouped/${sale.body.id}`,f.tokens.administrator!);
   expect(source.status).toBe(200);
   const key=randomUUID();
-  const prepared=await request('/sale-returns/requests',f.tokens.administrator!,'POST',{requestKey:key,input:{sourceType:'grouped',sourceId:sale.body.id,kind:'return',expectedRevision:source.body.revision,movementDate:date,reason:'Original value',reference:'F01-RETURN',confirmed:true,lines:[{itemId:f.itemId,quantity:3,disposition:'resellable'}]}});
+  const prepared=await request('/sale-returns/requests',f.tokens.administrator!,'POST',{requestKey:key,input:{sourceType:'grouped',sourceId:sale.body.id,kind:'return',expectedRevision:source.body.revision,movementDate:date,reason:'Original value',reference:'F01-RETURN',refundMethod:'cash',confirmed:true,lines:[{itemId:f.itemId,quantity:3,disposition:'resellable'}]}});
   expect(prepared.status).toBe(201);
   const returned=await request(`/sale-returns/requests/${key}/apply`,f.tokens.administrator!,'POST');
   expect(returned.status).toBe(201);
@@ -146,7 +146,7 @@ it('combines owner basket scope, stale-line refusal, prospective costs, tender a
   expect(found.status).toBe(200);expect(found.body.sources).toMatchObject([{id:sale.body.id,type:'grouped',remaining:5}]);
   const source=await request(`/sale-returns/sources/grouped/${found.body.sources[0].id}`,f.tokens.administrator!);expect(source.status).toBe(200);
   const returnKey=randomUUID();
-  expect((await request('/sale-returns/requests',f.tokens.administrator!,'POST',{requestKey:returnKey,input:{sourceType:'grouped',sourceId:sale.body.id,kind:'return',expectedRevision:source.body.revision,movementDate:date,reason:'Original basket cost',reference:'SEARCH-RETURN',confirmed:true,lines:[{itemId:f.itemId,quantity:3,disposition:'resellable'}]}})).status).toBe(201);
+  expect((await request('/sale-returns/requests',f.tokens.administrator!,'POST',{requestKey:returnKey,input:{sourceType:'grouped',sourceId:sale.body.id,kind:'return',expectedRevision:source.body.revision,movementDate:date,reason:'Original basket cost',reference:'SEARCH-RETURN',refundMethod:'cash',confirmed:true,lines:[{itemId:f.itemId,quantity:3,disposition:'resellable'}]}})).status).toBe(201);
   expect((await request(`/sale-returns/requests/${returnKey}/apply`,f.tokens.administrator!,'POST')).status).toBe(201);
   expect((await f.snapshot()).summary).toMatchObject({closingUnits:4,stockValueCents:1400});
   expect(await db.orm.public.SaleLine.first({id:line!.id})).toEqual(line);

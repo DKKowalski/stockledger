@@ -13,6 +13,14 @@ import { formatMoney } from '../../lib/presentation';
 import { safeErrorMessage } from '../../lib/user-facing-error';
 import type { Currency, ExactCostState } from '../../types';
 import { OperationButtons, useDurableOperation } from './durable-operation';
+
+type RefundMethod = 'cash' | 'momo' | 'store_credit' | 'none';
+const refundMethodLabels: Record<RefundMethod, string> = {
+  cash: 'Cash',
+  momo: 'MoMo',
+  store_credit: 'Store credit',
+  none: 'Not refunded',
+};
 export type ReturnSource = {
   sourceType: 'grouped' | 'legacy';
   sourceId: string;
@@ -94,6 +102,7 @@ function CustomerReturns() {
       Record<string, { quantity: string; disposition: 'resellable' | 'damaged' }>
     >({}),
     [mode, setMode] = useState<'return' | 'reversal'>('return'),
+    [refundMethod, setRefundMethod] = useState<RefundMethod | ''>(''),
     [reference, setReference] = useState(''),
     [reason, setReason] = useState(''),
     [date, setDate] = useState(companyDay(settings?.timeZone)),
@@ -139,7 +148,7 @@ function CustomerReturns() {
   }, [accessToken, selected, operation.key, operation.generation]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!source || !confirmed) return;
+    if (!source || !confirmed || !refundMethod) return;
     const lines = source.lines
       .filter((l) => l.remainingQuantity > 0)
       .map((l) => ({
@@ -161,6 +170,7 @@ function CustomerReturns() {
       movementDate: date,
       reference,
       reason,
+      refundMethod,
       confirmed: true,
       lines,
     });
@@ -202,7 +212,7 @@ function CustomerReturns() {
           <>
             <p role="status">
               {record?.status === 'applied'
-                ? 'Return recorded. Refund payment has not been processed.'
+                ? `Return recorded. Refund noted as ${refundMethodLabels[record.input?.refundMethod as RefundMethod]?.toLowerCase() ?? 'not recorded'}; StockLedger has not processed a refund payment.`
                 : record?.status === 'cancelled'
                   ? 'Request cancelled.'
                   : 'Review the original refund amount before confirming.'}
@@ -212,6 +222,12 @@ function CustomerReturns() {
                 Reference: {String(record.input.reference)} · {String(record.input.movementDate)}
                 <br />
                 Reason: {String(record.input.reason)}
+                {typeof record.input.refundMethod === 'string' && (
+                  <>
+                    <br />
+                    Refund given: {refundMethodLabels[record.input.refundMethod as RefundMethod]}
+                  </>
+                )}
               </p>
             )}
             {preview && (
@@ -264,6 +280,7 @@ function CustomerReturns() {
                 onValueChange={(id) => {
                   setSelected(id);
                   setSource(null);
+                  setRefundMethod('');
                   setError(null);
                 }}
                 options={[
@@ -365,6 +382,23 @@ function CustomerReturns() {
                     <span>Return reason</span>
                     <InputControl required maxLength={200} value={reason} onValueChange={setReason} />
                   </label>
+                  <label>
+                    <span>Refund given (manual note)</span>
+                    <SelectControl
+                      aria-label="Refund given"
+                      required
+                      value={refundMethod}
+                      onValueChange={(value) => setRefundMethod(value as RefundMethod | '')}
+                      options={[
+                        { value: '', label: 'Choose how the customer was refunded' },
+                        // A sale recorded as unpaid has nothing to hand back.
+                        ...(source.tender?.method === 'unpaid'
+                          ? (['none'] as const)
+                          : (['cash', 'momo', 'store_credit', 'none'] as const)
+                        ).map((value) => ({ value, label: refundMethodLabels[value] })),
+                      ]}
+                    />
+                  </label>
                   {source.tender?.unpaid && (
                     <div className="ownership-warning" role="status">
                       {source.tender.amountReceivedCents > 0
@@ -385,7 +419,7 @@ function CustomerReturns() {
                   </label>
                   <button
                     className="button"
-                    disabled={!confirmed || !reference.trim() || !reason.trim()}
+                    disabled={!confirmed || !refundMethod || !reference.trim() || !reason.trim()}
                     type="submit"
                   >
                     Review return

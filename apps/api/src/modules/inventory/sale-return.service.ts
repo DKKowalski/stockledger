@@ -197,6 +197,8 @@ export class SaleReturnService {
       if (choice.disposition === 'resellable' && !line.active)
         throw new ConflictException('Restore the item before adding returned stock');
     }
+    if (source.tender?.method === 'unpaid' && input.refundMethod && input.refundMethod !== 'none')
+      throw new ConflictException('This sale was recorded as unpaid, so choose Not refunded');
     if (
       input.kind === 'reversal' &&
       (input.lines.length !== source.lines.filter((l) => l.remainingQuantity > 0).length ||
@@ -251,6 +253,7 @@ export class SaleReturnService {
     const input = parsed.data,
       key = body.requestKey.toLowerCase(),
       inputHash = hash(input);
+    if (!input.refundMethod) throw new BadRequestException('Choose how the customer was refunded');
     return this.prisma.withCompany(companyId, async (tx) => {
       await this.administrator(tx, companyId, userId, true);
       await this.lockKey(tx, companyId, key);
@@ -374,6 +377,7 @@ export class SaleReturnService {
         movementDate: input.movementDate,
         refundCents: plan.refundCents,
         cogsCents: plan.cogsCents,
+        refundMethod: input.refundMethod ? v<12>(input.refundMethod) : null,
         reason: v<200>(input.reason),
         reference: v<200>(input.reference),
       });
@@ -471,6 +475,7 @@ export class SaleReturnService {
           refundCents: plan.refundCents,
           cogsCents: plan.cogsCents,
           refundProcessed: false,
+          refundMethod: input.refundMethod ?? null,
           reference: input.reference,
           reason: input.reason,
         },

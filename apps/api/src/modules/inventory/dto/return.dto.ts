@@ -1,5 +1,6 @@
 import { IsObject, IsUUID } from 'class-validator';
 import { z } from 'zod';
+export const REFUND_METHODS = ['cash', 'momo', 'store_credit', 'none'] as const;
 export const returnInput = z
   .object({
     sourceType: z.enum(['grouped', 'legacy']),
@@ -18,6 +19,9 @@ export const returnInput = z
       ),
     reason: z.string().trim().min(1).max(200),
     reference: z.string().trim().min(1).max(200),
+    // How the customer was refunded, noted by hand like a sale's tender. Optional only so requests
+    // prepared before this field existed can still be confirmed; prepare() requires it for new ones.
+    refundMethod: z.enum(REFUND_METHODS).optional(),
     confirmed: z.literal(true),
     lines: z
       .array(
