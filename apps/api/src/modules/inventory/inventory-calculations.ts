@@ -150,7 +150,9 @@ export function buildSnapshot(
     const adjustmentsIn = sourced[StockMovementType.ADJUSTMENT_IN] ?? 0;
     const adjustmentsOut = sourced[StockMovementType.ADJUSTMENT_OUT] ?? 0;
     const transferredIn = aggregate?.transferredIn ?? 0;
-    const closing = opening + purchases + returnsIn + transferredIn + adjustmentsIn - transferredOut - returnsOut - damaged - sales - adjustmentsOut;
+    // The stock rule (see stockChange), applied to the per-type totals.
+    const closing = opening + transferredIn + Object.entries(sourced)
+      .reduce((sum, [type, quantity]) => sum + MOVEMENT_SIGN[type as StockMovementType] * (quantity ?? 0), 0);
     const active = opening > 0 || aggregate !== undefined;
     return {
       item,
@@ -232,6 +234,16 @@ export function buildSnapshot(
 }
 
 /**
+ * The stock rule: how one movement changes the stock held at one place. On-hand balances, the snapshot and
+ * every outbound guard follow it; the SQL aggregation in snapshotHistory is tested against it.
+ */
+export function stockChange(movement: Pick<MovementRecord, 'type' | 'quantity' | 'locationId' | 'destinationLocationId'>, locationId: string) {
+  let change = movement.locationId === locationId ? MOVEMENT_SIGN[movement.type] * movement.quantity : 0;
+  if (movement.type === StockMovementType.TRANSFER && movement.destinationLocationId === locationId) change += movement.quantity;
+  return change;
+}
+
+/**
  * Lowest end-of-day balance of one item at one place on or after `fromDate`.
  * An outbound movement dated `fromDate` reduces every one of those balances,
  * so it fits only when its quantity does not exceed this value.
@@ -246,11 +258,7 @@ export function lowestBalanceFrom(
   const deltaByDate = new Map<string, number>();
   const add = (date: string, delta: number) => deltaByDate.set(date, (deltaByDate.get(date) ?? 0) + delta);
   for (const movement of movements) {
-    if (movement.itemId !== itemId) continue;
-    if (movement.locationId === locationId) add(movement.movementDate, MOVEMENT_SIGN[movement.type] * movement.quantity);
-    if (movement.type === StockMovementType.TRANSFER && movement.destinationLocationId === locationId) {
-      add(movement.movementDate, movement.quantity);
-    }
+    if (movement.itemId === itemId) add(movement.movementDate, stockChange(movement, locationId));
   }
   let balance = stocks.find((stock) => stock.itemId === itemId && stock.locationId === locationId)?.openingStock ?? 0;
   const dates = [...deltaByDate.keys()].sort();
