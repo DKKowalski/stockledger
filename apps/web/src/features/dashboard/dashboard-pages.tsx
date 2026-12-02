@@ -8,12 +8,14 @@ import { useCompanySettings } from '../../app/company-settings-store';
 import { EmptyState, Kpi, LocationFilter, PageHeader, PageState, Panel } from '../../components/inventory-ui';
 import { LedgerSyncIcon } from '../../components/ledger-sync-icon';
 import { movementMeta } from '../../lib/presentation';
-import type { Movement, Position, Snapshot, Profitability } from '../../types';
+import type { CashSummary, Movement, Position, Snapshot, Profitability } from '../../types';
 import { OwnerSetupChecklist } from '../onboarding/owner-setup-checklist';
 import { DealsAttendantNotice, DealsWhatsNew } from '../../components/deals-tour';
 import { useAuth } from '../../auth-context';
 import { api } from '../../api';
 import { companyDay } from '../../lib/date-range';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { DatePicker } from '../../components/ui/date-picker';
 
 export function OperationsDashboardPage() {
   const { snapshot, refresh, loading } = useInventoryStore();
@@ -39,6 +41,7 @@ export function ShopDashboardPage() {
   return <PageState>
     <PageHeader title={shop?.name ?? `Your ${terms.shop}`} actions={<><InventoryDateRangeFilter /><InventorySyncButton loading={loading} refresh={refresh} /><NavLink className="button" to="/sell">Sell<ArrowUpRight size={16} /></NavLink></>} />
     <DealsAttendantNotice />
+    <ShopTodayCash />
     <section className="kpi-grid">
       <Kpi icon={Warehouse} label="Stock on hand" value={snapshot.summary.closingUnits.toLocaleString()} note={`${snapshot.positions.length} stocked ${terms.item} lines`} />
       <Kpi icon={ShoppingBag} label="Units sold" value={totals.netUnits.toLocaleString()} note={`During the selected period${returnNote}`} tone="success" />
@@ -57,6 +60,68 @@ export function ShopDashboardPage() {
     </section>
     <section className="insights-grid"><StockLevels positions={snapshot.positions} /><StockHealth positions={snapshot.positions} /></section>
   </PageState>;
+}
+
+function useCashSummary(date: string, locationId?: string) {
+  const { accessToken } = useAuth();
+  const { settings, error: settingsError } = useCompanySettings();
+  const { snapshot } = useInventoryStore();
+  const generatedAt = snapshot?.generatedAt;
+  const scope = `${date}:${locationId ?? ''}`;
+  const [answer, setAnswer] = useState<{ scope: string; report: CashSummary | null }>();
+  useEffect(() => {
+    if (!accessToken || !settings) return;
+    let active = true;
+    void api.cashSummary(accessToken, { date, ...(locationId ? { locationId } : {}) })
+      .then(report => { if (active) setAnswer({ scope, report }); })
+      .catch(() => { if (active) setAnswer({ scope, report: null }); });
+    return () => { active = false; };
+  }, [accessToken, date, generatedAt, locationId, scope, settings]);
+
+  const report = answer?.scope === scope ? answer.report : undefined;
+  return {
+    locations: report?.locations,
+    status: report === null || (!settings && settingsError) ? 'Cash summary could not load.' : 'Loading cash summary…',
+  };
+}
+
+function ShopTodayCash() {
+  const { settings, money } = useCompanySettings();
+  const today = companyDay(settings?.timeZone);
+  const [selectedDate, setSelectedDate] = useState<string>();
+  const date = selectedDate ?? today;
+  const { locations, status } = useCashSummary(date);
+  const shop = locations?.[0];
+  return <section aria-labelledby="shop-cash-title" className="mb-5">
+    <Card>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+        <CardTitle><h2 id="shop-cash-title">{date === today ? 'Today’s cash' : 'Daily cash'}</h2></CardTitle>
+        <DatePicker label="Cash summary date" value={date} onValueChange={setSelectedDate} required />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {shop ? <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+          <div className="col-span-full border-b border-border pb-3">
+            <dt className="text-sm text-muted-foreground">Expected cash in the drawer</dt>
+            <dd className="mt-1 text-3xl font-bold tabular-nums wrap-anywhere">{money(shop.expectedCashCents)}</dd>
+          </div>
+          <MoneyFigure label="Cash sales" value={money(shop.sales.cash)} />
+          <MoneyFigure label="Cash refunds" value={money(shop.refunds.cash)} />
+          <MoneyFigure label="MoMo in" value={money(shop.sales.momo)} />
+          <MoneyFigure label="MoMo out" value={money(shop.refunds.momo)} />
+          <MoneyFigure label="Unpaid sales" value={money(shop.sales.unpaid)} />
+          <MoneyFigure label="Sales with no payment note" value={money(shop.sales.notRecorded)} />
+        </dl> : <p role="status" className="text-muted-foreground">{locations ? 'No cash summary for your shop.' : status}</p>}
+        <p className="text-sm text-muted-foreground">These are the payment notes recorded at the till. StockLedger does not hold money.</p>
+      </CardContent>
+    </Card>
+  </section>;
+}
+
+function MoneyFigure({ label, value }: { label: string; value: string }) {
+  return <div>
+    <dt className="text-sm text-muted-foreground">{label}</dt>
+    <dd className="mt-1 text-base font-semibold tabular-nums wrap-anywhere">{value}</dd>
+  </div>;
 }
 
 function InventorySyncButton({ loading, refresh }: { loading: boolean; refresh: () => Promise<void> }) {
@@ -110,28 +175,54 @@ function DashboardBody({ title, accent, actions, positions, movements, summary, 
 }
 
 function OwnerTodayMoney() {
-  const { user, accessToken } = useAuth();
+  const { accessToken } = useAuth();
   const { snapshot, locationId } = useInventoryStore();
   const { settings, money, calendarDate } = useCompanySettings();
   const today = companyDay(settings?.timeZone);
+  const cash = useCashSummary(today, locationId ?? undefined);
   const [answer, setAnswer] = useState<{ scope: string; report: Profitability } | null>(null);
   const [failed, setFailed] = useState(false);
   const scope = `${today}:${locationId ?? ''}`;
   const generatedAt = snapshot?.generatedAt;
   useEffect(() => {
-    if (user?.role !== 'administrator' || !accessToken || !settings) return;
+    if (!accessToken || !settings) return;
     let active = true;
     void api.profitability(accessToken, { days: 30, from: today, to: today, ...(locationId ? { locationId } : {}) })
       .then(report => { if (active) { setAnswer({ scope, report }); setFailed(false); } })
       .catch(() => { if (active) { setAnswer(null); setFailed(true); } });
     return () => { active = false; };
-  }, [user?.role, accessToken, settings, today, locationId, scope, generatedAt]);
-  if (user?.role !== 'administrator') return null;
+  }, [accessToken, settings, today, locationId, scope, generatedAt]);
   const summary = answer?.scope === scope ? answer.report.summary : null;
-  return <section className="panel today-money" aria-label="Today's recorded money">
-    <div><h2>Today’s money</h2><p>{calendarDate(today)} · {snapshot?.locations.find(place => place.id === locationId)?.name ?? 'All places'}</p></div>
-    {summary ? <><dl><div><dt>Recorded net sales</dt><dd>{money(summary.netSalesCents)}</dd></div><div><dt>Gross profit</dt><dd>{money(summary.grossProfitCents)}</dd></div></dl><p>Sales after discounts and returns. Gross profit excludes expenses and sales without a known cost; this is not cash collected.{summary.costCoveragePercent < 100 && ` Cost coverage: ${summary.costCoveragePercent}%.`}</p></> : <p role="status">{failed ? 'Today’s money could not load.' : 'Loading today’s money…'}</p>}
-    <NavLink className="text-button" to="/profitability">Open Profit<ChevronRight size={15} /></NavLink>
+  const place = snapshot?.locations.find(location => location.id === locationId);
+  return <section aria-labelledby="owner-money-title" className="mb-5">
+    <Card>
+      <CardHeader>
+        <CardTitle><h2 id="owner-money-title">Today’s money</h2></CardTitle>
+        <CardDescription>{calendarDate(today)} · {place?.name ?? 'All places'}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {summary ? <div className="space-y-2">
+          <dl className="grid grid-cols-2 gap-4">
+            <MoneyFigure label="Recorded net sales" value={money(summary.netSalesCents)} />
+            <MoneyFigure label="Gross profit" value={money(summary.grossProfitCents)} />
+          </dl>
+          <p className="text-sm text-muted-foreground">Sales after discounts and returns. Gross profit excludes expenses and sales without a known cost. Net sales are not cash collected; see each shop’s expected cash below.{summary.costCoveragePercent < 100 && ` Cost coverage: ${summary.costCoveragePercent}%.`}</p>
+        </div> : <p role="status" className="text-muted-foreground">{failed ? 'Today’s money could not load.' : 'Loading today’s money…'}</p>}
+        <div className="border-t border-border pt-4">
+          {cash.locations ? cash.locations.length > 0 ? <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {cash.locations.map(shop => <li key={shop.locationId} className="rounded-lg border border-border p-3">
+              <h3 className="mb-2 font-semibold wrap-anywhere">{shop.locationName}</h3>
+              <dl className="grid grid-cols-2 gap-3">
+                <MoneyFigure label="Expected cash" value={money(shop.expectedCashCents)} />
+                <MoneyFigure label="Expected MoMo" value={money(shop.expectedMomoCents)} />
+              </dl>
+            </li>)}
+          </ul> : <p className="text-muted-foreground">{place ? 'Cash summaries are available for shops.' : 'No shops to show.'}</p>
+            : <p role="status" className="text-muted-foreground">{cash.status}</p>}
+        </div>
+        <NavLink className="inline-flex items-center gap-1 font-semibold text-primary" to="/profitability">Open Profit<ChevronRight size={15} /></NavLink>
+      </CardContent>
+    </Card>
   </section>;
 }
 

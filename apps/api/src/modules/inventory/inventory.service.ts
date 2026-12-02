@@ -28,9 +28,11 @@ import { UpdateItemDto } from './dto/update-item.dto.js';
 import { UpdateSupplierDto } from './dto/update-supplier.dto.js';
 import { UpdateSellingPriceDto } from './dto/update-selling-price.dto.js';
 import { ProfitabilityQueryDto } from './dto/profitability-query.dto.js';
+import { CashSummaryQueryDto } from './dto/cash-summary-query.dto.js';
 import { MovementLedgerQueryDto } from './dto/movement-ledger-query.dto.js';
 import { MOVEMENT_SIGN, StockMovementType } from './inventory.types.js';
 import { buildProfitability } from './profitability-calculations.js';
+import { buildCashSummary } from './cash-summary-calculations.js';
 
 type Actor = {
   id: string;
@@ -585,6 +587,60 @@ export class InventoryService {
         category: query.category?.trim() || null,
       }, new Date(), discounts);
     });
+  }
+
+  async cashSummary(userId: string, companyId: string, query: CashSummaryQueryDto) {
+    return this.prisma.withCompany(companyId, async (tx) => {
+      const actor = await this.actor(tx, companyId, userId);
+      if (actor.role !== 'administrator' && actor.role !== 'shop_attendant') {
+        throw new ForbiddenException('Only an owner or shop attendant can view the cash summary');
+      }
+      const places = (await tx.orm.public.Location.where({ companyId }).all()).map(place => this.presentLocation(place));
+      const locationId = this.visibleLocation(actor, places, query.locationId);
+      const locations = places.filter(place => place.type === 'shop' && (!locationId || place.id === locationId))
+        .sort((left, right) => left.name.localeCompare(right.name));
+      const company = query.date ? null : await tx.orm.public.Company.first({ id: companyId });
+      const date = query.date ?? calendarDay(new Date(), company?.timeZone);
+      if (!locations.length) return { date, locations: [] };
+
+      const records = await tx.query(this.prisma.client.raw.sql`
+        WITH payments AS (
+          SELECT s.location_id, false AS is_return, s.tender_method::text AS method, s.total_cents AS unit_cents, 1 AS quantity
+          FROM public.sales s
+          WHERE s.company_id = ${companyId}::uuid AND s.movement_date = ${date}::date
+
+          UNION ALL
+
+          SELECT m.location_id, false, NULL::text, m.unit_price_cents, m.quantity
+          FROM public.stock_movements m
+          WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type = 'sale'
+            AND NOT EXISTS (
+              SELECT 1 FROM public.sale_components c WHERE c.company_id = m.company_id AND c.movement_id = m.id
+            )
+
+          UNION ALL
+
+          SELECT r.location_id, true, r.refund_method::text, r.refund_cents, 1
+          FROM public.sale_returns r
+          WHERE r.company_id = ${companyId}::uuid AND r.movement_date = ${date}::date
+
+          UNION ALL
+
+          -- Customer returns recorded on the Movements page have no sale_returns row and no refund note.
+          SELECT m.location_id, true, NULL::text, m.unit_price_cents, m.quantity
+          FROM public.stock_movements m
+          WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type = 'return_in'
+            AND NOT EXISTS (
+              SELECT 1 FROM public.sale_return_allocations a WHERE a.company_id = m.company_id AND a.return_movement_id = m.id
+            )
+        )
+        SELECT p.location_id AS "locationId", p.is_return AS "isReturn", p.method, p.unit_cents AS "unitCents", p.quantity
+        FROM payments p
+        JOIN public.locations l ON l.id = p.location_id AND l.company_id = ${companyId}::uuid
+        WHERE l.type = 'shop' AND (${locationId ?? ''} = '' OR p.location_id = NULLIF(${locationId ?? ''}, '')::uuid)
+      `.returnsRow({ locationId: 'pg/uuid@1', isReturn: 'pg/bool@1', method: 'pg/text@1', unitCents: 'pg/int4@1', quantity: 'pg/int4@1' }).build());
+      return { date, locations: buildCashSummary(locations, records) };
+    }, { consistentSnapshot: true });
   }
 
   async profitabilitySource(tx: PrismaTransaction, companyId: string, source?: Awaited<ReturnType<InventoryService['scope']>>, range?: { from: string; to: string }) {

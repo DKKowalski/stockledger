@@ -21,7 +21,7 @@ async function scan(page: Page, screen: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${screen} scrolls horizontally`).toBe(true);
 }
 
-test('key mobile screens have no WCAG A/AA axe violations', async ({ page }, testInfo) => {
+test('key mobile screens have no WCAG A/AA axe violations', async ({ page, browser }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '198.51.100.231' });
   const db = new pg.Client({ connectionString: url }); await db.connect();
@@ -44,6 +44,9 @@ test('key mobile screens have no WCAG A/AA axe violations', async ({ page }, tes
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).toHaveURL('/');
     await expect(page.locator('main')).toBeVisible();
+    const ownerMoney = page.getByRole('region', { name: 'Today’s money' });
+    await expect(ownerMoney.getByRole('heading', { name: 'Access shop' })).toBeVisible();
+    await expect(ownerMoney.getByText('Expected MoMo')).toBeVisible();
     await scan(page, 'stock overview');
 
     // Both navigation layouts (header and sidebar), compact and desktop, collapsed and expanded.
@@ -112,6 +115,28 @@ test('key mobile screens have no WCAG A/AA axe violations', async ({ page }, tes
     await page.goto('/banking');
     await expect(page.locator('.profit-split-card').first()).toBeVisible();
     await scan(page, 'banking');
+
+    const attendant = randomUUID();
+    const attendantEmail = `${attendant}@example.invalid`;
+    await db.query("INSERT INTO users(id,company_id,location_id,full_name,email,password_hash,role,email_verified_at,invitation_accepted_at,updated_at) VALUES ($1,$2,$3,'Access attendant',$4,$5,'shop_attendant',now(),now(),now())", [attendant, company, shop, attendantEmail, await argon2.hash(password)]);
+    const till = await browser.newContext({ baseURL: testInfo.project.use.baseURL, viewport: { width: 375, height: 667 }, extraHTTPHeaders: { 'X-Forwarded-For': '198.51.100.232' } });
+    try {
+      const attendantPage = await till.newPage();
+      await attendantPage.goto('/login');
+      await attendantPage.getByLabel('Email address', { exact: true }).fill(attendantEmail);
+      await attendantPage.getByPlaceholder('Enter your password').fill(password);
+      await attendantPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+      const cash = attendantPage.getByRole('region', { name: 'Today’s cash' });
+      await expect(cash.getByText('Expected cash in the drawer')).toBeVisible();
+      await scan(attendantPage, 'attendant cash summary');
+
+      const currentDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Accra', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      const otherDay = `${currentDay.slice(0, 8)}${currentDay.endsWith('-01') ? '02' : '01'}`;
+      await cash.getByRole('button', { name: /^Cash summary date/ }).click();
+      await attendantPage.locator(`button[data-day="${otherDay}"]`).click();
+      await expect(attendantPage.getByRole('region', { name: 'Daily cash' }).getByText('Expected cash in the drawer')).toBeVisible();
+    } finally { await till.close(); }
+
     expect(found, 'axe violations (wcag2a, wcag2aa)').toEqual([]);
   } finally { await db.end(); }
 });

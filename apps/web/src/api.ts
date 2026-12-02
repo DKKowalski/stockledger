@@ -6,6 +6,7 @@ import type { OperationRecord } from './features/movements/durable-operation';
 import type { ExactCostState, ExactCostInput, ExactCostRequest } from './types';
 import type { MovementLedger, ReturnableSale } from './types';
 import type { AccountAccessLink, ActivityEvent, BusinessType, CompanyProfileSettings, CompanySettings, CreateUserResponse, DataSummary, InventorySettings, InventorySource, Item, LocationType, LoginResponse, MovementType, OnboardingStatus, Place, Profitability, ProfitabilityFilters, RegistrationResponse, SecurityOverview, Snapshot, StockCount, Supplier, TerminologySettings, User, UserRole } from './types';
+import type { CashSummary } from './types';
 import type { SaleQuoteInput, SaleQuote, CompletedSale, SaleTender } from './types';
 import type { PricingPreviewConfiguration, PricingPreviewInput, PricingQuote } from './types';
 import type { CostReview, CostReviewInput } from './types';
@@ -198,4 +199,6 @@ export const api = {
     if (filters.itemId) params.set('itemId', filters.itemId);
     return request<Profitability>(`/inventory/profitability?${params}`, undefined, accessToken);
   },
+  cashSummary: (accessToken: string, query: { date?: string; locationId?: string } = {}) =>
+    request<CashSummary>(`/inventory/cash-summary?${new URLSearchParams(query)}`, undefined, accessToken),
 };
