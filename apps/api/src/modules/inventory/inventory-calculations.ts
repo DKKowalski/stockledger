@@ -1,6 +1,7 @@
 import { movementCost, prospectivePools } from './prospective-costing.js';
 import { locationValues, type ValuePool } from './exact-costing.js';
 import { MOVEMENT_SIGN, type MovementVelocity, StockMovementType } from './inventory.types.js';
+import { netSales, saleTotalCents } from './net-sales.js';
 
 export type ItemRecord = {
   preciseCosting?: boolean;
@@ -95,8 +96,7 @@ export function presentMovement(
 ) {
   return {
     ...movement,
-    saleTotalCents: (movement.type === StockMovementType.SALE || movement.type === StockMovementType.RETURN_IN) && movement.unitPriceCents !== null
-      ? movement.unitPriceCents * movement.quantity : null,
+    saleTotalCents: saleTotalCents(movement),
     costTotalCents: movementCost(movement),
     item: itemById.get(movement.itemId) ?? null,
     location: locationById.get(movement.locationId) ?? null,
@@ -209,6 +209,7 @@ export function buildSnapshot(
   const presentedMovements = [...visibleMovements]
     .sort((left, right) => right.movementDate.localeCompare(left.movementDate) || right.createdAt.localeCompare(left.createdAt))
     .map((movement) => presentMovement(movement, itemById, locationById));
+  const periodMovements = presentedMovements.filter((movement) => movement.movementDate >= startDate && movement.movementDate <= endDate);
 
   return {
     items,
@@ -227,7 +228,9 @@ export function buildSnapshot(
     },
     positions,
     movements: presentedMovements,
-    periodMovements: presentedMovements.filter((movement) => movement.movementDate >= startDate && movement.movementDate <= endDate),
+    periodMovements,
+    /** Net sales at the visible places in the period. Shop screens read this instead of adding sales up. */
+    sales: netSales(periodMovements),
   };
 }
 

@@ -1,4 +1,5 @@
 import { movementCost } from './prospective-costing.js';
+import { saleValue } from './net-sales.js';
 import { StockMovementType } from './inventory.types.js';
 import type { ItemRecord, LocationRecord, MovementRecord } from './inventory-calculations.js';
 
@@ -19,17 +20,12 @@ type ProfitLine = {
   discountCents: number;
 };
 
-/**
- * The one definition of net sales. A sale adds its recorded price; a customer return takes the
- * original price back on the day the return is recorded. Only movements with a known cost count
- * toward costed revenue and COGS. The shop screens mirror this in apps/web/src/lib/sales-totals.ts.
- */
+/** Net sales (see net-sales.ts) plus the cost side Profit needs. Only movements with a known cost count toward costed revenue and COGS. */
 export function salesEffect(movement: MovementRecord) {
-  if (movement.type !== StockMovementType.SALE && movement.type !== StockMovementType.RETURN_IN) return null;
-  const direction = movement.type === StockMovementType.SALE ? 1 : -1;
-  const valueCents = movement.unitPriceCents === null ? 0 : movement.unitPriceCents * movement.quantity;
+  const value = saleValue(movement);
+  if (!value) return null;
   const costed = movement.unitPriceCents !== null && movement.unitCostCents !== null;
-  return { direction, valueCents, costed, costCents: costed ? movementCost(movement)! : 0 };
+  return { ...value, costed, costCents: costed ? movementCost(movement)! : 0 };
 }
 
 // Automatic box and quantity discounts recorded on each checkout sale line.
