@@ -4,8 +4,8 @@ import pg from 'pg';
 import * as argon2 from 'argon2';
 const url=process.env.INVENTORY_TEST_DATABASE_URL;
 if(!url || new URL(url).hostname!=='127.0.0.1' || !/^stockledger_test_[a-f0-9]{32}$/.test(new URL(url).pathname.slice(1))) throw Error('Return search requires the isolated local database');
-for(const width of [390,1440]) test(`both return selectors find an older sale beyond the recent cap at ${width}px`,async({page},testInfo)=>{
-  await page.setViewportSize({width,height:1000});await page.setExtraHTTPHeaders({'X-Forwarded-For':width===390?'198.51.100.221':'198.51.100.222'});
+for(const width of [375,1440]) test(`both return selectors find an older sale beyond the recent cap at ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:1000});await page.setExtraHTTPHeaders({'X-Forwarded-For':width===375?'198.51.100.221':'198.51.100.222'});
   const db=new pg.Client({connectionString:url});await db.connect();
   const company=randomUUID(),shop=randomUUID(),user=randomUUID(),item=randomUUID(),password=randomUUID(),email=`${user}@example.invalid`;
   try {
@@ -34,5 +34,19 @@ for(const width of [390,1440]) test(`both return selectors find an older sale be
     await legacy.screenshot({path:testInfo.outputPath(`legacy-return-${width}.png`)});
     await returns.screenshot({path:testInfo.outputPath(`grouped-return-${width}.png`)});
     await testInfo.attach(`returns-${width}.png`,{body:await page.screenshot({path:testInfo.outputPath(`returns-${width}.png`),fullPage:true}),contentType:'image/png'});
+
+    await returns.getByLabel('Return quantity — Return item', { exact: true }).fill('1');
+    await returns.getByLabel('Return reference', { exact: true }).fill('Return receipt 0');
+    await returns.getByLabel('Return reason', { exact: true }).fill('Customer returned one unit');
+    await returns.getByRole('combobox', { name: 'Refund given', exact: true }).click();
+    await page.getByRole('option', { name: 'Cash', exact: true }).click();
+    const review = returns.getByRole('button', { name: 'Review return', exact: true });
+    await expect(review).toBeDisabled();
+    await returns.getByRole('checkbox', { name: 'I checked the returned quantity and condition.' }).check();
+    await review.click();
+    const preview = returns.getByRole('region', { name: 'Scrollable table' });
+    await expect(preview.getByRole('columnheader', { name: 'Refund', exact: true })).toBeVisible();
+    await expect(preview.getByRole('cell', { name: 'Return to stock', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {await db.end();}
 });

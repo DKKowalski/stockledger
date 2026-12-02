@@ -6,13 +6,23 @@ import { api } from '../../api';
 import { useAuth } from '../../auth-context';
 import { useCompanySettings } from '../../app/company-settings-store';
 import { useInventoryStore } from '../../app/inventory-store';
-import { Panel, SelectControl } from '../../components/inventory-ui';
-import { InputControl } from '../../components/ui/input-control';
+import { Alert, AlertDescription } from '../../components/ui/alert';
+import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Checkbox } from '../../components/ui/checkbox';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { SelectControl } from '../../components/ui/select-control';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
 import { companyDay } from '../../lib/date-range';
 import { formatMoney } from '../../lib/presentation';
 import { safeErrorMessage } from '../../lib/user-facing-error';
 import type { Currency, ExactCostState } from '../../types';
 import { OperationButtons, useDurableOperation } from './durable-operation';
+
+const fieldClass = 'min-w-0 leading-snug';
+const fieldsetClass = 'm-0 grid min-w-0 gap-4 border-0 p-0';
+const inputClass = 'h-11 transition-none';
 
 type RefundMethod = 'cash' | 'momo' | 'store_credit' | 'none';
 const refundMethodLabels: Record<RefundMethod, string> = {
@@ -197,16 +207,14 @@ function CustomerReturns() {
   }
   const previewRows = [...grouped.values()];
   return (
-    <Panel
-      title="Customer returns"
-      subtitle="Use the original sale’s prices and costs. Recording a return does not send the refund."
-      className="spaced customer-returns-panel"
-    >
-      <div className="cost-review-body">
+    <Card className="customer-returns-panel min-w-0">
+      <CardHeader>
+        <CardTitle><h2 className="text-base font-semibold">Customer returns</h2></CardTitle>
+        <CardDescription>Use the original sale’s prices and costs. Recording a return does not send the refund.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid min-w-0 gap-4 wrap-anywhere">
         {(operation.error || error) && (
-          <div className="form-error" role="alert">
-            {operation.error || error}
-          </div>
+          <Alert variant="destructive"><AlertDescription>{operation.error || error}</AlertDescription></Alert>
         )}
         {operation.key ? (
           <>
@@ -236,34 +244,32 @@ function CustomerReturns() {
                   Refund amount:{' '}
                   <strong>{formatMoney(preview.refundCents, preview.currency as Currency)}</strong>
                 </p>
-                <div className="table-wrap" tabIndex={0} role="region" aria-label="Scrollable table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Item</th>
-                        <th>Qty</th>
-                        <th>Stock outcome</th>
-                        <th>Refund</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {previewRows.map((a, i) => (
-                        <tr key={i}>
-                          <td>
-                            {snapshot?.items.find((item) => item.id === a.itemId)?.name ?? 'Original item'}
-                          </td>
-                          <td>{a.quantity}</td>
-                          <td>
-                            {a.disposition === 'resellable'
-                              ? 'Return to stock'
-                              : 'Damaged — no sellable stock'}
-                          </td>
-                          <td className="num">{formatMoney(a.refundCents, preview.currency as Currency)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <Table className="min-w-100" containerProps={{ tabIndex: 0, role: 'region', 'aria-label': 'Scrollable table', className: 'rounded-lg border border-border focus-visible:outline-2 focus-visible:outline-ring' }}>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead>Item</TableHead>
+                      <TableHead>Qty</TableHead>
+                      <TableHead>Stock outcome</TableHead>
+                      <TableHead className="text-right!">Refund</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {previewRows.map((a, i) => (
+                      <TableRow key={i} className="transition-none!">
+                        <TableCell>
+                          {snapshot?.items.find((item) => item.id === a.itemId)?.name ?? 'Original item'}
+                        </TableCell>
+                        <TableCell>{a.quantity}</TableCell>
+                        <TableCell>
+                          {a.disposition === 'resellable'
+                            ? 'Return to stock'
+                            : 'Damaged — no sellable stock'}
+                        </TableCell>
+                        <TableCell className="text-right! tabular-nums">{formatMoney(a.refundCents, preview.currency as Currency)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </>
             )}
             <OperationButtons operation={operation} />
@@ -271,8 +277,8 @@ function CustomerReturns() {
         ) : (
           <>
             <SaleSearchFields value={saleSearch} onChange={setSaleSearch} count={sources.length} />
-            <label>
-              <span>Original sale</span>
+            <Label className={fieldClass}>
+              Original sale
               <SelectControl
                 aria-label="Return original sale"
                 disabled={operation.busy}
@@ -291,12 +297,12 @@ function CustomerReturns() {
                   })),
                 ]}
               />
-            </label>
+            </Label>
             {source && (
-              <form className="cost-review-form" onSubmit={submit}>
-                <fieldset disabled={operation.busy}>
-                  <label>
-                    <span>Action</span>
+              <form onSubmit={submit}>
+                <fieldset className={fieldsetClass} disabled={operation.busy}>
+                  <Label className={fieldClass}>
+                    Action
                     <SelectControl
                       aria-label="Return action"
                       value={mode}
@@ -309,21 +315,22 @@ function CustomerReturns() {
                         { value: 'reversal', label: 'Reverse remaining sale' },
                       ]}
                     />
-                  </label>
+                  </Label>
                   {source.lines
                     .filter((l) => l.remainingQuantity > 0)
                     .map((line) => (
-                      <div className="return-item-fields" key={line.itemId}>
-                        <p>
+                      <div className="grid min-w-0 gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-2" key={line.itemId}>
+                        <p className="col-span-full">
                           <strong>{line.name}</strong> · {line.remainingQuantity} {line.unit} returnable
                         </p>
                         {!line.costKnown ? (
-                          <p>Original cost or price is missing. This workflow cannot invent it.</p>
+                          <p className="col-span-full text-muted-foreground">Original cost or price is missing. This workflow cannot invent it.</p>
                         ) : (
                           <>
-                            <label>
-                              <span>Return quantity — {line.name}</span>
-                              <InputControl
+                            <Label className={fieldClass}>
+                              Return quantity — {line.name}
+                              <Input
+                                className={inputClass}
                                 inputMode="numeric"
                                 min={0}
                                 max={line.remainingQuantity}
@@ -335,19 +342,19 @@ function CustomerReturns() {
                                     : (choices[line.itemId]?.quantity ?? '')
                                 }
                                 disabled={mode === 'reversal'}
-                                onValueChange={(quantity) =>
+                                onChange={(event) =>
                                   setChoices({
                                     ...choices,
                                     [line.itemId]: {
-                                      quantity,
+                                      quantity: event.target.value,
                                       disposition: choices[line.itemId]?.disposition ?? 'resellable',
                                     },
                                   })
                                 }
                               />
-                            </label>
-                            <label>
-                              <span>Condition — {line.name}</span>
+                            </Label>
+                            <Label className={fieldClass}>
+                              Condition — {line.name}
                               <SelectControl
                                 aria-label={`Return condition ${line.name}`}
                                 value={choices[line.itemId]?.disposition ?? 'resellable'}
@@ -365,25 +372,25 @@ function CustomerReturns() {
                                   { value: 'damaged', label: 'Damaged — do not restock' },
                                 ]}
                               />
-                            </label>
+                            </Label>
                           </>
                         )}
                       </div>
                     ))}
-                  <label>
-                    <span>Return date</span>
+                  <Label className={fieldClass}>
+                    Return date
                     <DatePicker label="Return date" required value={date} onValueChange={setDate} />
-                  </label>
-                  <label>
-                    <span>Return reference</span>
-                    <InputControl required maxLength={200} value={reference} onValueChange={setReference} />
-                  </label>
-                  <label>
-                    <span>Return reason</span>
-                    <InputControl required maxLength={200} value={reason} onValueChange={setReason} />
-                  </label>
-                  <label>
-                    <span>Refund given (manual note)</span>
+                  </Label>
+                  <Label className={fieldClass}>
+                    Return reference
+                    <Input className={inputClass} required maxLength={200} value={reference} onChange={(event) => setReference(event.target.value)} />
+                  </Label>
+                  <Label className={fieldClass}>
+                    Return reason
+                    <Input className={inputClass} required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
+                  </Label>
+                  <Label className={fieldClass}>
+                    Refund given (manual note)
                     <SelectControl
                       aria-label="Refund given"
                       required
@@ -398,39 +405,34 @@ function CustomerReturns() {
                         ).map((value) => ({ value, label: refundMethodLabels[value] })),
                       ]}
                     />
-                  </label>
+                  </Label>
                   {source.tender?.unpaid && (
-                    <div className="ownership-warning" role="status">
-                      {source.tender.amountReceivedCents > 0
+                    <Alert variant="destructive" role="status">
+                      <AlertDescription>{source.tender.amountReceivedCents > 0
                         ? 'This sale was recorded as part-paid.'
                         : 'This sale was recorded as unpaid.'}{' '}
                       Finance will still count this return as a refund — don&apos;t hand back cash the customer
-                      never paid.
-                    </div>
+                      never paid.</AlertDescription>
+                    </Alert>
                   )}
-                  <label className="pricing-checkbox">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={confirmed}
-                      onChange={(e) => setConfirmed(e.target.checked)}
-                    />
-                    I checked the returned quantity and condition.
-                  </label>
-                  <button
-                    className="button"
+                  <div className="flex min-h-11 items-center gap-3 pl-2">
+                    <Checkbox id="return-checked" aria-labelledby="return-checked-label" className="size-5 transition-none" required disabled={operation.busy} checked={confirmed} onCheckedChange={setConfirmed} />
+                    <Label id="return-checked-label" htmlFor="return-checked" className="cursor-pointer leading-snug">I checked the returned quantity and condition.</Label>
+                  </div>
+                  <Button
+                    className="h-11 justify-self-start px-4 transition-none scale-none! hover:bg-accent-foreground"
                     disabled={!confirmed || !refundMethod || !reference.trim() || !reason.trim()}
                     type="submit"
                   >
                     Review return
-                  </button>
+                  </Button>
                 </fieldset>
               </form>
             )}
           </>
         )}
-      </div>
-    </Panel>
+      </CardContent>
+    </Card>
   );
 }
 function StockOperations() {
@@ -520,17 +522,16 @@ function StockOperations() {
     preview = input?.preparedPreview as
       { quantityAfter: number; valueAfterCents: number; valueDeltaCents: number } | undefined;
   const items = snapshot?.items.filter((i) => i.isActive && i.preciseCosting) ?? [];
+  const formDisabled = pending.busy || !current?.available || !current.checkpoint;
   return (
-    <Panel
-      title="Exact stock changes"
-      subtitle="Transfers, losses and counts preserve the item’s exact carrying value."
-      className="spaced exact-stock-panel"
-    >
-      <div className="cost-review-body">
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle><h2 className="text-base font-semibold">Exact stock changes</h2></CardTitle>
+        <CardDescription>Transfers, losses and counts preserve the item’s exact carrying value.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid min-w-0 gap-4 wrap-anywhere">
         {(pending.error || error) && (
-          <div className="form-error" role="alert">
-            {pending.error || error}
-          </div>
+          <Alert variant="destructive"><AlertDescription>{pending.error || error}</AlertDescription></Alert>
         )}
         {pending.key ? (
           <>
@@ -589,15 +590,15 @@ function StockOperations() {
           </>
         ) : (
           <>
-            <label>
-              <span>Item</span>
+            <Label className={fieldClass}>
+              Item
               <ProductPicker items={items} locationId={place} label="Exact stock item" value={itemId} disabled={pending.busy} onValueChange={id => { setItemId(id); setCurrent(null); setError(null); }} />
-            </label>
+            </Label>
             {current && (
-              <form className="cost-review-form" onSubmit={submit}>
-                <fieldset disabled={pending.busy || !current.available || !current.checkpoint}>
-                  <label>
-                    <span>Change</span>
+              <form onSubmit={submit}>
+                <fieldset className={fieldsetClass} disabled={formDisabled}>
+                  <Label className={fieldClass}>
+                    Change
                     <SelectControl
                       aria-label="Exact stock change"
                       value={action}
@@ -619,9 +620,9 @@ function StockOperations() {
                         { value: 'receipt_reversal', label: 'Reverse an untouched receipt' },
                       ]}
                     />
-                  </label>
-                  <label>
-                    <span>{action === 'transfer' ? 'From' : 'Place'}</span>
+                  </Label>
+                  <Label className={fieldClass}>
+                    {action === 'transfer' ? 'From' : 'Place'}
                     <SelectControl
                       aria-label="Exact stock place"
                       value={place}
@@ -636,10 +637,10 @@ function StockOperations() {
                         label: `${p.name} · ${p.quantity} ${current.item.unit}`,
                       }))}
                     />
-                  </label>
+                  </Label>
                   {action === 'transfer' && (
-                    <label>
-                      <span>Destination</span>
+                    <Label className={fieldClass}>
+                      Destination
                       <SelectControl
                         aria-label="Exact stock destination"
                         required
@@ -652,11 +653,11 @@ function StockOperations() {
                             .map((p) => ({ value: p.locationId, label: p.name })),
                         ]}
                       />
-                    </label>
+                    </Label>
                   )}
                   {needsReceipt && (
-                    <label>
-                      <span>Original purchase</span>
+                    <Label className={fieldClass}>
+                      Original purchase
                       <SelectControl
                         aria-label="Exact stock purchase"
                         required
@@ -672,74 +673,65 @@ function StockOperations() {
                             })),
                         ]}
                       />
-                    </label>
+                    </Label>
                   )}
-                  <label>
-                    <span>{action === 'count' ? 'Counted quantity' : 'Change quantity'}</span>
-                    <InputControl inputMode="numeric" required value={quantity} onValueChange={setQuantity} />
-                  </label>
+                  <Label className={fieldClass}>
+                    {action === 'count' ? 'Counted quantity' : 'Change quantity'}
+                    <Input className={inputClass} inputMode="numeric" required value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+                  </Label>
                   {gain && (
-                    <label>
-                      <span>Documented unit cost of added stock ({current.currency})</span>
-                      <InputControl
+                    <Label className={fieldClass}>
+                      Documented unit cost of added stock ({current.currency})
+                      <Input
+                        className={inputClass}
                         inputMode="decimal"
                         required
                         value={unitCost}
-                        onValueChange={setUnitCost}
+                        onChange={(event) => setUnitCost(event.target.value)}
                       />
-                    </label>
+                    </Label>
                   )}
                   {gain && /^0+(\.0{1,2})?$/.test(unitCost) && (
-                    <label className="pricing-checkbox">
-                      <input
-                        type="checkbox"
-                        required
-                        checked={free}
-                        onChange={(e) => setFree(e.target.checked)}
-                      />
-                      The added stock was acquired free of charge.
-                    </label>
+                    <div className="flex min-h-11 items-center gap-3 pl-2">
+                      <Checkbox id="stock-free" aria-labelledby="stock-free-label" className="size-5 transition-none" required disabled={formDisabled} checked={free} onCheckedChange={setFree} />
+                      <Label id="stock-free-label" htmlFor="stock-free" className="cursor-pointer leading-snug">The added stock was acquired free of charge.</Label>
+                    </div>
                   )}
                   {needsReceipt && (
-                    <label>
-                      <span>Supplier credit amount ({current.currency}, optional)</span>
-                      <InputControl inputMode="decimal" value={credit} onValueChange={setCredit} />
-                    </label>
+                    <Label className={fieldClass}>
+                      Supplier credit amount ({current.currency}, optional)
+                      <Input className={inputClass} inputMode="decimal" value={credit} onChange={(event) => setCredit(event.target.value)} />
+                    </Label>
                   )}
-                  <label>
-                    <span>Change date</span>
+                  <Label className={fieldClass}>
+                    Change date
                     <DatePicker label="Change date" required value={date} onValueChange={setDate} />
-                  </label>
-                  <label>
-                    <span>Stock change reference</span>
-                    <InputControl required maxLength={200} value={reference} onValueChange={setReference} />
-                  </label>
-                  <label>
-                    <span>Stock change reason</span>
-                    <InputControl required maxLength={200} value={reason} onValueChange={setReason} />
-                  </label>
-                  <label className="pricing-checkbox">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={confirmed}
-                      onChange={(e) => setConfirmed(e.target.checked)}
-                    />
-                    I checked the quantity and supporting records.
-                  </label>
-                  <button
-                    className="button"
+                  </Label>
+                  <Label className={fieldClass}>
+                    Stock change reference
+                    <Input className={inputClass} required maxLength={200} value={reference} onChange={(event) => setReference(event.target.value)} />
+                  </Label>
+                  <Label className={fieldClass}>
+                    Stock change reason
+                    <Input className={inputClass} required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
+                  </Label>
+                  <div className="flex min-h-11 items-center gap-3 pl-2">
+                    <Checkbox id="stock-checked" aria-labelledby="stock-checked-label" className="size-5 transition-none" required disabled={formDisabled} checked={confirmed} onCheckedChange={setConfirmed} />
+                    <Label id="stock-checked-label" htmlFor="stock-checked" className="cursor-pointer leading-snug">I checked the quantity and supporting records.</Label>
+                  </div>
+                  <Button
+                    className="h-11 justify-self-start px-4 transition-none scale-none! hover:bg-accent-foreground"
                     type="submit"
                     disabled={!confirmed || !reference.trim() || !reason.trim()}
                   >
                     Review stock change
-                  </button>
+                  </Button>
                 </fieldset>
               </form>
             )}
           </>
         )}
-      </div>
-    </Panel>
+      </CardContent>
+    </Card>
   );
 }

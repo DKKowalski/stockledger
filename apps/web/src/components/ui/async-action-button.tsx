@@ -1,10 +1,13 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Button } from './button';
+import { cn } from '../../lib/utils';
 
 export type AsyncActionState = 'idle' | 'pending' | 'success';
 
 type AsyncActionButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   state: AsyncActionState;
   idleLabel: ReactNode;
+  motion?: boolean;
   pendingLabel: ReactNode;
   successLabel: ReactNode;
 };
@@ -13,6 +16,7 @@ export function AsyncActionButton({
   className,
   disabled,
   idleLabel,
+  motion = true,
   pendingLabel,
   state,
   successLabel,
@@ -20,11 +24,23 @@ export function AsyncActionButton({
   ...props
 }: AsyncActionButtonProps) {
   const currentLabel = state === 'pending' ? pendingLabel : state === 'success' ? successLabel : idleLabel;
+  const unavailable = disabled || state !== 'idle';
+
+  if (!motion) return <Button
+    className={cn('transition-none scale-none! hover:bg-accent-foreground disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100', className)}
+    data-state={state}
+    disabled={unavailable}
+    type={type}
+    {...props}
+  >
+    <span aria-hidden="true">{currentLabel}</span>
+    <span className="sr-only" aria-live="polite">{currentLabel}</span>
+  </Button>;
 
   return <button
     className={['button', 'async-action-button', `is-${state}`, className].filter(Boolean).join(' ')}
     data-state={state}
-    disabled={disabled || state !== 'idle'}
+    disabled={unavailable}
     type={type}
     {...props}
   >
