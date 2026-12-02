@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { PrismaTransaction } from '../../prisma/prisma.service.js';
-import { buildSnapshot, type MovementRecord } from './inventory-calculations.js';
+import { buildSnapshot, lowestBalanceFrom, type MovementRecord } from './inventory-calculations.js';
 import { validatePool } from './exact-costing.js';
 
 // Caller holds the company/item locks for writes, or uses a repeatable-read snapshot for reads.
@@ -13,15 +13,24 @@ export async function valuationState(tx: PrismaTransaction, companyId: string, i
     valueCents: latest?.valueAfterCents ?? checkpoint.openingValueCents,
   }) };
 }
-export async function stockPositions(tx: PrismaTransaction, companyId: string, itemId: string) {
+async function itemLedger(tx: PrismaTransaction, companyId: string, itemId: string) {
   const [items, locations, stocks, movements] = await Promise.all([
     tx.orm.public.InventoryItem.where({ companyId, id: itemId }).all(),
     tx.orm.public.Location.where({ companyId }).all(),
     tx.orm.public.LocationStock.where({ companyId, itemId }).all(),
     tx.orm.public.StockMovement.where({ companyId, itemId }).all(),
   ]);
+  return { items, locations, stocks, movements: movements as MovementRecord[] };
+}
+export async function stockPositions(tx: PrismaTransaction, companyId: string, itemId: string) {
+  const { items, locations, stocks, movements } = await itemLedger(tx, companyId, itemId);
   // Include zero-stock places so the first receipt has a valid receiving location.
-  return locations.flatMap(location => buildSnapshot(items, locations, stocks, movements as MovementRecord[],30,location.id).positions);
+  return locations.flatMap(location => buildSnapshot(items, locations, stocks, movements,30,location.id).positions);
+}
+/** Units that can leave a place on `fromDate` without any later day going negative: the same rule as every other movement. */
+export async function availableFrom(tx: PrismaTransaction, companyId: string, itemId: string, locationId: string, fromDate: string) {
+  const { stocks, movements } = await itemLedger(tx, companyId, itemId);
+  return Math.max(0, lowestBalanceFrom(stocks, movements, itemId, locationId, fromDate));
 }
 export async function reconcileValuation(tx: PrismaTransaction, companyId: string, itemId: string, state: NonNullable<Awaited<ReturnType<typeof valuationState>>>) {
   const positions = await stockPositions(tx, companyId, itemId);

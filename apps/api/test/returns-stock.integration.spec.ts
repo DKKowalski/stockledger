@@ -613,6 +613,19 @@ describe('original-allocation returns and complete exact stock operations', () =
     );
     await stockOperation(counted, 'count', { quantity: 3 });
   });
+  it('checks stock on the operation date, like every other stock movement, so a later receipt cannot cover it', async () => {
+    const f = await stocked(); // 3 units at the shop on 2026-10-21
+    await operation(f, 'receipt', { quantity: 5, movementDate: '2026-10-25' });
+    expect((await current(f)).body).toMatchObject({ quantity: 8 });
+    // 8 units in total, but only 3 were at the shop from 21 Oct until the receipt on 25 Oct.
+    const tooMany = await prepare(f, await stockInput(f, 'damage', { quantity: 5, movementDate: '2026-10-21' }));
+    expect(tooMany.status, JSON.stringify(tooMany.body)).toBe(409);
+    expect(tooMany.body.message).toContain('Only 3 units are available at this place from 2026-10-21');
+    const shortCount = await prepare(f, await stockInput(f, 'count', { quantity: 2, movementDate: '2026-10-21' }));
+    expect(shortCount.status, JSON.stringify(shortCount.body)).toBe(409);
+    await stockOperation(f, 'damage', { quantity: 3, movementDate: '2026-10-21' });
+    expect((await current(f)).body).toMatchObject({ quantity: 5 });
+  });
   it('refuses transfer previews from empty places and invalid destinations without reserving a request', async () => {
     const f = await stocked(),
       warehouse = await db.orm.public.Location.create({

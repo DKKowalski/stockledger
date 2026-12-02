@@ -2,13 +2,14 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import type { Varchar } from '@prisma/orm-postgres/target/codec-types';
 import type { PrismaTransaction } from '../../prisma/prisma.service.js';
 import { averageCost, issueValue, receiveValue, splitCostComponents, validatePool } from './exact-costing.js';
-import { reconcileValuation, valuationState } from './valuation-ledger.js';
+import { availableFrom, reconcileValuation, valuationState } from './valuation-ledger.js';
 import type { ValuationInput } from './dto/valuation.dto.js';
 const v = <N extends number>(s: string) => s as Varchar<N>;
 export type StockOperationInput = Extract<ValuationInput, { kind: 'stock_operation' }>;
 function validateStockSource(
   positions: Awaited<ReturnType<typeof reconcileValuation>>,
   input: StockOperationInput,
+  available: number,
 ) {
   const source = positions.find((p) => p.location.id === input.locationId);
   if (!source) throw new NotFoundException('Receiving place not found');
@@ -35,8 +36,9 @@ function validateStockSource(
   const delta = op === 'count' ? input.quantity - source.closing : -input.quantity;
   const quantity = Math.abs(delta);
   if (op !== 'count' && quantity === 0) throw new BadRequestException('Enter a positive quantity');
-  if (delta < 0 && quantity > source.closing)
-    throw new ConflictException(`Only ${source.closing} units are available at this place`);
+  // Dated like every other stock movement: a receipt recorded after the operation date cannot cover it.
+  if (delta < 0 && quantity > available)
+    throw new ConflictException(`Only ${available} units are available at this place from ${input.movementDate} onward`);
   return { source, delta, quantity };
 }
 export async function applyStockOperation(
@@ -49,7 +51,7 @@ export async function applyStockOperation(
   const state = await valuationState(tx, companyId, input.itemId);
   if (!state) throw new ConflictException('Verify an exact opening value first');
   const positions = await reconcileValuation(tx, companyId, input.itemId, state);
-  const { source, delta, quantity } = validateStockSource(positions, input),
+  const { source, delta, quantity } = validateStockSource(positions, input, await availableFrom(tx, companyId, input.itemId, input.locationId, input.movementDate)),
     op = input.operation;
   let pool = { ...state.pool },
     removedCost = 0,
@@ -207,7 +209,7 @@ export async function stockOperationPreview(
   const state = await valuationState(tx, companyId, input.itemId);
   if (!state) throw new ConflictException('Verify an exact opening value first');
   const positions = await reconcileValuation(tx, companyId, input.itemId, state);
-  const checked = validateStockSource(positions, input);
+  const checked = validateStockSource(positions, input, await availableFrom(tx, companyId, input.itemId, input.locationId, input.movementDate));
   const delta = input.operation === 'transfer' ? 0 : checked.delta;
   let valueDeltaCents = 0;
   if (delta > 0) {
