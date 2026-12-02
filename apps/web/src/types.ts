@@ -112,6 +112,8 @@ export type Snapshot = {
   positions: Position[]; movements: Movement[]; periodMovements: Movement[];
   /** Net sales at the visible places in the period, from the API's one net-sales rule. Never re-add sales here. */
   sales: NetSales;
+  /** The same rule per visible place. Optional while an older API is still deployed. */
+  salesByLocation?: Record<string, NetSales>;
 };
 export type NetSales = { unitsSold: number; unitsReturned: number; netUnits: number; salesCents: number; returnsCents: number; netSalesCents: number };
 
