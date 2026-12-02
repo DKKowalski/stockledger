@@ -1,6 +1,6 @@
 import { NavLink, useSearchParams } from 'react-router-dom';
 import { ProductPicker } from '../../components/ui/product-picker';
-import { salesTotals } from '../../lib/sales-totals';
+import { isSaleOrReturn, noSales } from '../../lib/presentation';
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Checkout, hasPendingSale } from './checkout';
@@ -98,8 +98,12 @@ function RetailSalePage({ onResolved, basketAvailable = false }: { onResolved?: 
   const selected = stocked.find((position) => position.item.id === form.itemId);
   const unitPriceCents = recovery.pending?.body.expectedUnitPriceCents ?? selected?.item.sellingPriceCents;
   const totalCents = unitPriceCents == null || !form.quantity ? null : unitPriceCents * Number(form.quantity);
-  const totals = salesTotals(snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId) ?? []);
-  const sales = totals.activity;
+  // An owner's snapshot covers every shop, so read the selected shop's net sales, not the snapshot total.
+  // An API without salesByLocation is still deployed: an attendant's snapshot total is their shop's.
+  const totals = (snapshot?.salesByLocation
+    ? (user?.locationId ? snapshot.salesByLocation[user.locationId] : undefined)
+    : snapshot?.sales) ?? noSales;
+  const sales = snapshot?.periodMovements.filter((movement) => movement.locationId === user?.locationId && isSaleOrReturn(movement)) ?? [];
 
   const send = async (attempt: RetailAttempt) => {
     if (!accessToken) return;

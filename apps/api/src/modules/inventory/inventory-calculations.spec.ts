@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildSnapshot, lowestBalanceFrom, withoutCosts, type ItemRecord, type LocationRecord, type MovementRecord } from './inventory-calculations.js';
-import { StockMovementType } from './inventory.types.js';
+import { buildSnapshot, lowestBalanceFrom, stockChange, withoutCosts, type ItemRecord, type LocationRecord, type MovementRecord } from './inventory-calculations.js';
+import { MOVEMENT_SIGN, StockMovementType } from './inventory.types.js';
 
 const warehouse: LocationRecord = { id: 'warehouse', name: 'Main warehouse', type: 'warehouse' };
 const shop: LocationRecord = { id: 'shop', name: 'Main shop', type: 'shop' };
@@ -118,6 +118,30 @@ describe('buildSnapshot', () => {
     expect(atShop).toMatchObject({ closing: 5, sales: 3, outLastPeriod: 3 });
     expect(snapshot.summary.closingUnits).toBe(17);
   });
+
+  it("gives each place its own net sales, so an owner selling for one shop sees that shop's totals", () => {
+    const branch: LocationRecord = { id: 'branch', name: 'Branch', type: 'shop' };
+    const priced = (type: StockMovementType, quantity: number, locationId: string, unitPriceCents: number): MovementRecord =>
+      ({ ...movement(type, quantity, locationId), id: `${type}-${locationId}`, unitPriceCents });
+    const snapshot = buildSnapshot(
+      [item],
+      [warehouse, shop, branch],
+      [{ locationId: shop.id, itemId: item.id, openingStock: 10 }, { locationId: branch.id, itemId: item.id, openingStock: 10 }],
+      [
+        priced(StockMovementType.SALE, 3, shop.id, 500),
+        priced(StockMovementType.RETURN_IN, 1, shop.id, 500),
+        priced(StockMovementType.SALE, 2, branch.id, 700),
+      ],
+      30,
+      null,
+      new Date('2026-09-16T12:00:00.000Z'),
+    );
+
+    expect(snapshot.salesByLocation[shop.id]).toMatchObject({ unitsSold: 3, unitsReturned: 1, netSalesCents: 1000 });
+    expect(snapshot.salesByLocation[branch.id]).toMatchObject({ unitsSold: 2, unitsReturned: 0, netSalesCents: 1400 });
+    expect(snapshot.salesByLocation[warehouse.id]).toMatchObject({ netSalesCents: 0 });
+    expect(snapshot.sales.netSalesCents).toBe(2400);
+  });
 });
 
 describe('lowestBalanceFrom', () => {
@@ -160,5 +184,31 @@ describe('withoutCosts', () => {
     expect(snapshot.summary.stockValueCents).toBe(0);
     expect(snapshot.positions[0]).toMatchObject({ closing: 4, valueCents: 0, item: { unitCostCents: 0 } });
     expect(snapshot.movements[0]).toMatchObject({ unitCostCents: null, costTotalCents: null, item: { unitCostCents: 0 } });
+  });
+});
+
+describe('the stock rule', () => {
+  it('gives the same on-hand balance in the snapshot, the stock guard and per-movement changes, for every movement type', () => {
+    const types = Object.keys(MOVEMENT_SIGN) as StockMovementType[];
+    const movements = types.flatMap((type, index) => [
+      movement(type, index + 1, warehouse.id, type === StockMovementType.TRANSFER ? shop.id : null),
+      movement(type, index + 2, shop.id, type === StockMovementType.TRANSFER ? warehouse.id : null),
+    ]);
+    const stocks = [{ itemId: item.id, locationId: warehouse.id, openingStock: 50 }, { itemId: item.id, locationId: shop.id, openingStock: 40 }];
+    const snapshot = buildSnapshot([item], [warehouse, shop], stocks, movements, 30, null, new Date('2026-09-16T12:00:00.000Z'));
+    for (const place of [warehouse, shop]) {
+      const opening = stocks.find(stock => stock.locationId === place.id)!.openingStock;
+      const fromChanges = opening + movements.reduce((sum, entry) => sum + stockChange(entry, place.id), 0);
+      expect(snapshot.positions.find(position => position.location.id === place.id)!.closing).toBe(fromChanges);
+      expect(lowestBalanceFrom(stocks, movements, item.id, place.id, '9999-12-31')).toBe(fromChanges);
+    }
+  });
+
+  it('moves a transfer out of its source and into its destination', () => {
+    const transfer = movement(StockMovementType.TRANSFER, 4, warehouse.id, shop.id);
+    expect(stockChange(transfer, warehouse.id)).toBe(-4);
+    expect(stockChange(transfer, shop.id)).toBe(4);
+    expect(stockChange(movement(StockMovementType.SALE, 3, shop.id), shop.id)).toBe(-3);
+    expect(stockChange(movement(StockMovementType.SALE, 3, shop.id), warehouse.id)).toBe(0);
   });
 });

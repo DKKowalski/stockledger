@@ -358,6 +358,13 @@ describe('daily cash summary', () => {
     ] });
     const selected = await request(`${path}&locationId=${f.shop.id}`, f.tokens.admin);
     expect(selected).toEqual({ status: 200, body: { date, locations: [shopSummary] } });
+    // The cash summary splits the same net sales Profit reports, so each shop's figures reconcile.
+    const total = (amounts: Record<string, number>) => Object.values(amounts).reduce((sum, cents) => sum + cents, 0);
+    for (const place of all.body.locations) {
+      const profit = await request(`/inventory/profitability?days=30&from=${date}&to=${date}&locationId=${place.locationId}`, f.tokens.admin);
+      expect(profit.status, JSON.stringify(profit.body)).toBe(200);
+      expect(total(place.sales) - total(place.refunds)).toBe(profit.body.summary.netSalesCents);
+    }
     const attendant = await request(`${path}&locationId=${otherShop.id}`, f.tokens.attendant);
     expect(attendant).toEqual(selected);
     expect(await request(`${path}&locationId=${warehouse.id}`, f.tokens.admin)).toEqual({ status: 200, body: { date, locations: [] } });

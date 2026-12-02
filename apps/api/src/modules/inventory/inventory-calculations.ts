@@ -1,6 +1,7 @@
 import { movementCost, prospectivePools } from './prospective-costing.js';
 import { locationValues, type ValuePool } from './exact-costing.js';
 import { MOVEMENT_SIGN, type MovementVelocity, StockMovementType } from './inventory.types.js';
+import { netSales, saleTotalCents } from './net-sales.js';
 
 export type ItemRecord = {
   preciseCosting?: boolean;
@@ -95,8 +96,7 @@ export function presentMovement(
 ) {
   return {
     ...movement,
-    saleTotalCents: (movement.type === StockMovementType.SALE || movement.type === StockMovementType.RETURN_IN) && movement.unitPriceCents !== null
-      ? movement.unitPriceCents * movement.quantity : null,
+    saleTotalCents: saleTotalCents(movement),
     costTotalCents: movementCost(movement),
     item: itemById.get(movement.itemId) ?? null,
     location: locationById.get(movement.locationId) ?? null,
@@ -150,7 +150,9 @@ export function buildSnapshot(
     const adjustmentsIn = sourced[StockMovementType.ADJUSTMENT_IN] ?? 0;
     const adjustmentsOut = sourced[StockMovementType.ADJUSTMENT_OUT] ?? 0;
     const transferredIn = aggregate?.transferredIn ?? 0;
-    const closing = opening + purchases + returnsIn + transferredIn + adjustmentsIn - transferredOut - returnsOut - damaged - sales - adjustmentsOut;
+    // The stock rule (see stockChange), applied to the per-type totals.
+    const closing = opening + transferredIn + Object.entries(sourced)
+      .reduce((sum, [type, quantity]) => sum + MOVEMENT_SIGN[type as StockMovementType] * (quantity ?? 0), 0);
     const active = opening > 0 || aggregate !== undefined;
     return {
       item,
@@ -209,6 +211,7 @@ export function buildSnapshot(
   const presentedMovements = [...visibleMovements]
     .sort((left, right) => right.movementDate.localeCompare(left.movementDate) || right.createdAt.localeCompare(left.createdAt))
     .map((movement) => presentMovement(movement, itemById, locationById));
+  const periodMovements = presentedMovements.filter((movement) => movement.movementDate >= startDate && movement.movementDate <= endDate);
 
   return {
     items,
@@ -227,8 +230,24 @@ export function buildSnapshot(
     },
     positions,
     movements: presentedMovements,
-    periodMovements: presentedMovements.filter((movement) => movement.movementDate >= startDate && movement.movementDate <= endDate),
+    periodMovements,
+    /** Net sales at the visible places in the period. Shop screens read this instead of adding sales up. */
+    sales: netSales(periodMovements),
+    /** Net sales at each visible place, for screens scoped to one shop, such as an owner selling for a chosen shop. */
+    salesByLocation: Object.fromEntries(visibleLocations.map((location) => [
+      location.id, netSales(periodMovements.filter((movement) => movement.locationId === location.id)),
+    ])),
   };
+}
+
+/**
+ * The stock rule: how one movement changes the stock held at one place. On-hand balances, the snapshot and
+ * every outbound guard follow it; the SQL aggregation in snapshotHistory is tested against it.
+ */
+export function stockChange(movement: Pick<MovementRecord, 'type' | 'quantity' | 'locationId' | 'destinationLocationId'>, locationId: string) {
+  let change = movement.locationId === locationId ? MOVEMENT_SIGN[movement.type] * movement.quantity : 0;
+  if (movement.type === StockMovementType.TRANSFER && movement.destinationLocationId === locationId) change += movement.quantity;
+  return change;
 }
 
 /**
@@ -246,11 +265,7 @@ export function lowestBalanceFrom(
   const deltaByDate = new Map<string, number>();
   const add = (date: string, delta: number) => deltaByDate.set(date, (deltaByDate.get(date) ?? 0) + delta);
   for (const movement of movements) {
-    if (movement.itemId !== itemId) continue;
-    if (movement.locationId === locationId) add(movement.movementDate, MOVEMENT_SIGN[movement.type] * movement.quantity);
-    if (movement.type === StockMovementType.TRANSFER && movement.destinationLocationId === locationId) {
-      add(movement.movementDate, movement.quantity);
-    }
+    if (movement.itemId === itemId) add(movement.movementDate, stockChange(movement, locationId));
   }
   let balance = stocks.find((stock) => stock.itemId === itemId && stock.locationId === locationId)?.openingStock ?? 0;
   const dates = [...deltaByDate.keys()].sort();

@@ -33,6 +33,7 @@ import { MovementLedgerQueryDto } from './dto/movement-ledger-query.dto.js';
 import { MOVEMENT_SIGN, StockMovementType } from './inventory.types.js';
 import { buildProfitability } from './profitability-calculations.js';
 import { buildCashSummary } from './cash-summary-calculations.js';
+import { saleTotalCents } from './net-sales.js';
 
 type Actor = {
   id: string;
@@ -134,7 +135,7 @@ export class InventoryService {
         movements: rows.map(row => {
           const movement = row as unknown as MovementRecord;
           return { ...movement,
-            saleTotalCents: (movement.type === StockMovementType.SALE || movement.type === StockMovementType.RETURN_IN) && movement.unitPriceCents !== null ? movement.unitPriceCents * movement.quantity : null,
+            saleTotalCents: saleTotalCents(movement),
             costTotalCents: movementCost(movement),
             item: itemById.get(movement.itemId) ?? null, location: locationById.get(movement.locationId) ?? null,
             destination: movement.destinationLocationId ? locationById.get(movement.destinationLocationId) ?? null : null,
@@ -603,42 +604,22 @@ export class InventoryService {
       const date = query.date ?? calendarDay(new Date(), company?.timeZone);
       if (!locations.length) return { date, locations: [] };
 
+      // Every sale and customer-return movement at a shop that day, valued by the net-sales rule, with the
+      // payment note of its checkout or the refund note of its return. Records made one item at a time
+      // (Sell page sales, Movements-page returns) have no note.
       const records = await tx.query(this.prisma.client.raw.sql`
-        WITH payments AS (
-          SELECT s.location_id, false AS is_return, s.tender_method::text AS method, s.total_cents AS unit_cents, 1 AS quantity
-          FROM public.sales s
-          WHERE s.company_id = ${companyId}::uuid AND s.movement_date = ${date}::date
-
-          UNION ALL
-
-          SELECT m.location_id, false, NULL::text, m.unit_price_cents, m.quantity
-          FROM public.stock_movements m
-          WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type = 'sale'
-            AND NOT EXISTS (
-              SELECT 1 FROM public.sale_components c WHERE c.company_id = m.company_id AND c.movement_id = m.id
-            )
-
-          UNION ALL
-
-          SELECT r.location_id, true, r.refund_method::text, r.refund_cents, 1
-          FROM public.sale_returns r
-          WHERE r.company_id = ${companyId}::uuid AND r.movement_date = ${date}::date
-
-          UNION ALL
-
-          -- Customer returns recorded on the Movements page have no sale_returns row and no refund note.
-          SELECT m.location_id, true, NULL::text, m.unit_price_cents, m.quantity
-          FROM public.stock_movements m
-          WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type = 'return_in'
-            AND NOT EXISTS (
-              SELECT 1 FROM public.sale_return_allocations a WHERE a.company_id = m.company_id AND a.return_movement_id = m.id
-            )
-        )
-        SELECT p.location_id AS "locationId", p.is_return AS "isReturn", p.method, p.unit_cents AS "unitCents", p.quantity
-        FROM payments p
-        JOIN public.locations l ON l.id = p.location_id AND l.company_id = ${companyId}::uuid
-        WHERE l.type = 'shop' AND (${locationId ?? ''} = '' OR p.location_id = NULLIF(${locationId ?? ''}, '')::uuid)
-      `.returnsRow({ locationId: 'pg/uuid@1', isReturn: 'pg/bool@1', method: 'pg/text@1', unitCents: 'pg/int4@1', quantity: 'pg/int4@1' }).build());
+        SELECT m.location_id AS "locationId", m.type::text AS type, m.unit_price_cents AS "unitPriceCents", m.quantity,
+          COALESCE(s.id, r.id, m.id) AS "recordId", COALESCE(s.tender_method::text, r.refund_method::text) AS method
+        FROM public.stock_movements m
+        JOIN public.locations place ON place.company_id = m.company_id AND place.id = m.location_id
+        LEFT JOIN public.sale_components c ON c.company_id = m.company_id AND c.movement_id = m.id
+        LEFT JOIN public.sale_lines l ON l.company_id = c.company_id AND l.id = c.sale_line_id
+        LEFT JOIN public.sales s ON s.company_id = l.company_id AND s.id = l.sale_id
+        LEFT JOIN public.sale_return_allocations a ON a.company_id = m.company_id AND a.return_movement_id = m.id
+        LEFT JOIN public.sale_returns r ON r.company_id = a.company_id AND r.id = a.return_id
+        WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type IN ('sale', 'return_in')
+          AND place.type = 'shop' AND (${locationId ?? ''} = '' OR m.location_id = NULLIF(${locationId ?? ''}, '')::uuid)
+      `.returnsRow({ locationId: 'pg/uuid@1', type: 'pg/text@1', unitPriceCents: 'pg/int4@1', quantity: 'pg/int4@1', recordId: 'pg/uuid@1', method: 'pg/text@1' }).build());
       return { date, locations: buildCashSummary(locations, records) };
     }, { consistentSnapshot: true });
   }
