@@ -901,8 +901,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .icon-button:active { transform: scale(.95); }
 .motion-tabs { position: relative; width: max-content; max-width: 100%; margin-bottom: 17px; padding: 4px; display: flex; gap: 1px; overflow-x: auto; border: 1px solid #e0e2da; border-radius: 13px; background: #e9eae5; scrollbar-width: none; isolation: isolate; }
 .motion-tabs::-webkit-scrollbar { display: none; }
-.motion-tabs-indicator { position: absolute; top: 4px; bottom: 4px; left: 0; z-index: 0; display: block; background: var(--violet); }
-.motion-tabs.is-ready .motion-tabs-indicator { transition: clip-path 200ms var(--ease-in-out); }
+.motion-tabs-indicator { position: absolute; top: 4px; bottom: 4px; left: 0; z-index: 0; display: block; border-radius: 9px; background: var(--violet); box-shadow: 0 3px 8px color-mix(in srgb, var(--violet) 22%, transparent); }
+.motion-tabs.is-ready .motion-tabs-indicator { transition: width 200ms var(--ease-in-out), transform 200ms var(--ease-in-out); }
 .motion-tabs button { position: relative; z-index: 1; min-height: 34px; padding: 8px 13px; border: 0; border-radius: 9px; color: #565a53; background: transparent; white-space: nowrap; font-size: 11px; font-weight: 550; cursor: pointer; transition: color 150ms ease, transform 140ms var(--ease-out); }
 .motion-tabs button.active { color: #fff; }
 .motion-tabs button:active { transform: scale(.97); }
