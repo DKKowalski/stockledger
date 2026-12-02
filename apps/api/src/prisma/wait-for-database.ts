@@ -10,7 +10,10 @@ export async function waitForDatabase(url = process.env['DATABASE_URL']) {
   if (!url) return;
   const logger = new Logger('Database');
   for (let attempt = 1; ; attempt++) {
-    const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5_000 });
+    // Bound both the connect and the probe query, so a server that accepts and then goes silent cannot stall startup.
+    const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5_000, query_timeout: 5_000 });
+    // A socket reset after connecting is emitted as an 'error' event; without a listener it would crash startup.
+    client.on('error', () => undefined);
     try {
       await client.connect();
       await client.query('SELECT 1');
@@ -22,7 +25,8 @@ export async function waitForDatabase(url = process.env['DATABASE_URL']) {
       logger.warn(`Database is not reachable (${code ?? (message || 'unknown error')}). Retrying in ${delay / 1_000}s`);
       await new Promise((resolve) => setTimeout(resolve, delay));
     } finally {
-      await client.end().catch(() => undefined);
+      // Don't wait for a graceful close: a half-dead socket may never acknowledge it.
+      void client.end().catch(() => undefined);
     }
   }
 }
