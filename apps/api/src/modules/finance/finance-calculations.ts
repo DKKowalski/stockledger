@@ -38,7 +38,7 @@ export function buildFinanceYear(year: number, source: { items: readonly ItemRec
     // Actuals stop at today, so "month to date" is exact and a record dated ahead waits for its date.
     const actualsTo = status === 'future' ? null : to < today ? to : today;
     const cutoff = actualsTo ?? today;
-    const { summary } = buildProfitability(source.items, source.locations, movements, { days: 30, from, to: cutoff, locationId: null, locationType: null, itemId: null, category: null }, now, discounts);
+    const { summary } = buildProfitability(source.items, source.locations, movements, { days: 30, from, to: cutoff, locationId: null, locationType: null, itemId: null, category: null }, discounts);
     const periodEntries = entries.filter(entry => entry.entryDate >= from && entry.entryDate <= cutoff);
     const dated = (date: string) => date >= from && date <= to && date > today;
     const futureDatedRecords = entries.some(entry => dated(entry.entryDate)) || movements.some(m => PROFIT_MOVEMENTS.has(m.type) && dated(m.movementDate));

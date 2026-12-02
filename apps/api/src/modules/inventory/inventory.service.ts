@@ -16,7 +16,7 @@ import {
 import type { Varchar } from '@prisma/orm-postgres/target/codec-types';
 import { PrismaService, type PrismaTransaction } from '../../prisma/prisma.service.js';
 import type { UserRole } from '../auth/auth.types.js';
-import { buildSnapshot, presentMovement, lowestBalanceFrom, snapshotPeriod, lineKey, type LineAggregate, withoutCosts, type ItemRecord, type LocationRecord, type MovementRecord, type StockRecord } from './inventory-calculations.js';
+import { buildSnapshot, presentMovement, lowestBalanceFrom, lineKey, type LineAggregate, withoutCosts, type ItemRecord, type LocationRecord, type MovementRecord, type StockRecord } from './inventory-calculations.js';
 import { CreateItemDto } from './dto/create-item.dto.js';
 import { CreateLocationDto } from './dto/create-location.dto.js';
 import { CreateMovementDto } from './dto/create-movement.dto.js';
@@ -69,7 +69,7 @@ export class InventoryService {
       const range = dateRange(query, days, company?.timeZone);
       const pools = await valuationPools(tx,companyId);
       const now = new Date();
-      const { startDate, endDate } = snapshotPeriod(days, now, range ?? undefined);
+      const { from: startDate, to: endDate } = range;
       const history = await this.snapshotHistory(tx, companyId, selected, startDate, endDate);
       const snapshot = buildSnapshot(
         scope.items.map(item => pools.has(item.id) ? {...item,preciseCosting:true} : item),
@@ -80,7 +80,7 @@ export class InventoryService {
         selected,
         now,
         pools,
-        range ?? undefined,
+        range,
         { lines: history.lines, poolMovements: history.poolMovements },
       );
       // The full history is paged through movementLedger; the snapshot carries only recent activity.
@@ -569,7 +569,7 @@ export class InventoryService {
       this.assertAdministrator(actor);
       const company = await tx.orm.public.Company.first({ id: companyId });
       const range = dateRange(query, query.days, company?.timeZone);
-      const scope = await this.profitabilitySource(tx, companyId, undefined, range ?? undefined);
+      const scope = await this.profitabilitySource(tx, companyId, undefined, range);
       const locationId = this.visibleLocation(actor, scope.locations, query.locationId);
       const location = locationId ? scope.locations.find((candidate) => candidate.id === locationId) : null;
       if (location && query.locationType && location.type !== query.locationType) {
@@ -586,7 +586,7 @@ export class InventoryService {
         locationType: query.locationType ?? null,
         itemId: query.itemId ?? null,
         category: query.category?.trim() || null,
-      }, new Date(), discounts);
+      }, discounts);
     });
   }
 

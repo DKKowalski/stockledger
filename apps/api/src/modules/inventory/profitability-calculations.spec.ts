@@ -19,7 +19,7 @@ const item: ItemRecord = {
 
 const shop: LocationRecord = { id: 'shop-1', name: 'Main shop', type: 'shop' };
 const warehouse: LocationRecord = { id: 'warehouse-1', name: 'Main warehouse', type: 'warehouse' };
-const allFilters = { days: 30, locationId: null, locationType: null, itemId: null, category: null } as const;
+const allFilters = { days: 30, from: '2026-08-26', to: '2026-09-25', locationId: null, locationType: null, itemId: null, category: null } as const;
 
 function movement(
   type: StockMovementType,
@@ -53,7 +53,6 @@ describe('buildProfitability', () => {
       [shop, warehouse],
       [movement(StockMovementType.SALE, 10, { unitPriceCents: 1_800, unitCostCents: 1_200 })],
       allFilters,
-      new Date('2026-09-25T12:00:00.000Z'),
       [
         { locationId: shop.id, itemId: item.id, movementDate: '2026-09-20', discountCents: 2_000 },
         { locationId: shop.id, itemId: item.id, movementDate: '2026-07-01', discountCents: 900 },
@@ -63,7 +62,7 @@ describe('buildProfitability', () => {
     expect(report.summary).toMatchObject({ netSalesCents: 18_000, discountsGivenCents: 2_000, fullPriceSalesCents: 20_000 });
     expect(report.lines[0].discountCents).toBe(2_000);
 
-    const warehouseOnly = buildProfitability([item], [shop, warehouse], [], { ...allFilters, locationId: warehouse.id }, new Date('2026-09-25T12:00:00.000Z'), [
+    const warehouseOnly = buildProfitability([item], [shop, warehouse], [], { ...allFilters, locationId: warehouse.id }, [
       { locationId: shop.id, itemId: item.id, movementDate: '2026-09-20', discountCents: 2_000 },
     ]);
     expect(warehouseOnly.summary.discountsGivenCents).toBe(0);
@@ -78,7 +77,6 @@ describe('buildProfitability', () => {
         movement(StockMovementType.RETURN_IN, 2, { unitPriceCents: 2_000, unitCostCents: 1_200, relatedMovementId: 'sale-1' }),
       ],
       allFilters,
-      new Date('2026-09-25T12:00:00.000Z'),
     );
 
     expect(report.summary).toMatchObject({
@@ -100,7 +98,6 @@ describe('buildProfitability', () => {
       [shop],
       [movement(StockMovementType.SALE, 4, { unitPriceCents: 2_000 })],
       allFilters,
-      new Date('2026-09-25T12:00:00.000Z'),
     );
 
     expect(report.summary).toMatchObject({
@@ -123,7 +120,6 @@ describe('buildProfitability', () => {
         movement(StockMovementType.ADJUSTMENT_OUT, 1, { unitCostCents: 1_200, stockCountId: 'count-1' }),
       ],
       allFilters,
-      new Date('2026-09-25T12:00:00.000Z'),
     );
 
     expect(report.summary.inventoryLossCents).toBe(3_600);
@@ -137,12 +133,10 @@ describe('buildProfitability', () => {
     const shopReport = buildProfitability(
       [item], [shop, warehouse], movements,
       { ...allFilters, locationType: 'shop' },
-      new Date('2026-09-25T12:00:00.000Z'),
     );
     const warehouseReport = buildProfitability(
       [item], [shop, warehouse], movements,
       { ...allFilters, locationType: 'warehouse' },
-      new Date('2026-09-25T12:00:00.000Z'),
     );
 
     expect(shopReport.summary).toMatchObject({ netSalesCents: 4_000, grossProfitCents: 1_600, inventoryLossCents: 0 });
@@ -160,7 +154,6 @@ describe('buildProfitability', () => {
         movement(StockMovementType.SALE, 4, { itemId: oil.id, unitPriceCents: 1_000, unitCostCents: 700 }),
       ],
       { ...allFilters, category: 'Cooking', itemId: oil.id },
-      new Date('2026-09-25T12:00:00.000Z'),
     );
 
     expect(report.lines).toHaveLength(1);
