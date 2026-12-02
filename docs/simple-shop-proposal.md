@@ -2,7 +2,7 @@
 
 Status: **partly superseded** (proposed 2026-10-23, reviewed 2026-12-02).
 
-- **Done since:** owners can record sales and complete checkouts (`/sell`, choosing the shop), so "The main gap today" below and API change 3 are already built.
+- **Done since:** owners can record sales and complete checkouts on `/sell`, so "The main gap today" below is closed and most of API change 3 is built. One difference: owners always choose the shop explicitly. A sale does not default to the company's default place; that default would be a separate change if the simple layout is built.
 - **Still open:** the simple menu layout (Overview, Sell, Items, Profit, plus More), the `operating_mode` setting, the onboarding question and the "switch layout" prompt.
 - **Recommendation:** keep this for later. Build the simple layout only if customers still ask for a smaller menu.
 
