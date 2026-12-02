@@ -515,7 +515,7 @@ h1, h2, .brand, .login-brand, .mobile-login-brand { font-family: var(--font-disp
 .chart-bars { position: relative; height: 100%; display: flex; align-items: stretch; justify-content: space-around; gap: clamp(12px, 2.2vw, 28px); z-index: 1; }
 .chart-group { min-width: 54px; height: 100%; flex: 1; display: grid; grid-template-rows: minmax(0, 1fr) 18px; gap: 6px; }
 .chart-group-bars { min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: clamp(3px, .45vw, 7px); }
-.chart-bar { position: relative; width: min(12px, 18%); min-height: 4px; display: block; border-radius: 3px 3px 0 0; background: var(--series-opening); transform-origin: bottom; animation: bar-rise 220ms var(--ease-out) backwards; transition: filter 150ms ease; }
+.chart-bar { position: relative; width: min(12px, 18%); min-height: 4px; display: block; border-radius: 3px 3px 0 0; background: var(--series-opening); transform-origin: bottom; transition: filter 150ms ease; }
 .chart-bar.in { background: var(--sky); animation-delay: 40ms; }
 .chart-bar.out { background: var(--coral); animation-delay: 80ms; }
 .chart-bar.closing { background: var(--lime); animation-delay: 120ms; }
@@ -528,12 +528,12 @@ h1, h2, .brand, .login-brand, .mobile-login-brand { font-family: var(--font-disp
 .health-metric > span { align-self: flex-end; margin-bottom: 4px; color: rgb(255 255 255 / 66%); font-size: 11px; }
 .health-metric > small { margin-left: auto; padding: 5px 7px; display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; color: rgb(255 255 255 / 72%); background: var(--indigo-raised); font-size: 9px; white-space: nowrap; }
 .health-chart-row { display: grid; grid-template-columns: minmax(150px, 1fr) auto; align-items: end; gap: 14px; }
-.health-gauge { position: relative; min-width: 0; animation: soft-pop 200ms var(--ease-out) backwards; }
+.health-gauge { position: relative; min-width: 0; }
 .health-gauge svg { width: 100%; height: auto; display: block; overflow: visible; }
 .health-gauge path { fill: none; stroke-width: 13; vector-effect: non-scaling-stroke; }
 .gauge-track { stroke: var(--indigo-line); }
-.gauge-healthy { stroke: var(--lime); animation: gauge-draw 460ms var(--ease-out) backwards; }
-.gauge-low { stroke: var(--coral); animation: gauge-draw 460ms 70ms var(--ease-out) backwards; }
+.gauge-healthy { stroke: var(--lime); }
+.gauge-low { stroke: var(--coral); }
 .health-gauge > span { position: absolute; left: 50%; bottom: 5px; color: rgb(255 255 255 / 62%); font-size: 9px; letter-spacing: .04em; text-transform: uppercase; transform: translateX(-50%); white-space: nowrap; }
 .health-legend { display: grid; gap: 14px; padding-bottom: 9px; }
 .health-legend > div { display: flex; align-items: flex-start; gap: 9px; }
@@ -556,7 +556,7 @@ h1, h2, .brand, .login-brand, .mobile-login-brand { font-family: var(--font-disp
 .low-stock-row:first-child { border-top: 0; }
 .low-stock-row b { font-size: 11px; }
 .stock-progress { height: 5px; margin-top: 9px; display: block; overflow: hidden; border-radius: 999px; background: #e5e5df; }
-.stock-progress i { height: 100%; display: block; border-radius: inherit; background: var(--coral); transform-origin: left; animation: progress-reveal 220ms var(--ease-out) backwards; }
+.stock-progress i { height: 100%; display: block; border-radius: inherit; background: var(--coral); transform-origin: left; }
 .all-clear { margin: 5px 20px 22px; min-height: 106px; display: flex; align-items: center; justify-content: center; gap: 11px; border: 1px dashed #c9e87a; border-radius: 10px; background: var(--lime-soft); }
 .all-clear > span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--success); }
 .all-clear b { font-size: 12px; }
@@ -1329,10 +1329,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
   22% { opacity: 1; }
 }
 @keyframes page-rise { from { opacity: 0; transform: translateY(4px); } }
-@keyframes bar-rise { from { opacity: .55; transform: scaleY(.86); } }
-@keyframes progress-reveal { from { opacity: .55; transform: scaleX(.82); } }
-@keyframes soft-pop { from { opacity: 0; transform: scale(.96); } }
-@keyframes gauge-draw { from { opacity: .35; stroke-dashoffset: 100; } }
 @keyframes success-ring-pop { from { opacity: .35; transform: scale(.82); } 65% { transform: scale(1.06); } }
 @keyframes success-check-draw { from { stroke-dashoffset: 18; } to { stroke-dashoffset: 0; } }
 @keyframes toast-spin { to { transform: rotate(360deg); } }
