@@ -1,8 +1,9 @@
 import type { Movement } from '../types';
 
 /**
- * Net sales for a set of movements, matching the owner's profitability report:
- * customer returns (`return_in`) reduce units and revenue on the day they are recorded.
+ * Net sales for a set of movements. Mirrors `salesEffect` in
+ * apps/api/src/modules/inventory/profitability-calculations.ts, which the owner's Profit and Finance
+ * views use: customer returns (`return_in`) take units and revenue back on the day they are recorded.
  */
 export function salesTotals(movements: Movement[]) {
   const activity = movements.filter((movement) => movement.type === 'sale' || movement.type === 'return_in');

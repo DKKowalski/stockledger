@@ -88,8 +88,10 @@ describe('buildProfitability', () => {
       marginPercent: 40,
       unitsSold: 5,
       unitsReturned: 2,
+      returnsCents: 4_000,
       costCoveragePercent: 100,
     });
+    expect(report.trend).toEqual([{ date: '2026-09-20', netSalesCents: 6_000, grossProfitCents: 2_400 }]);
   });
 
   it('reports uncosted legacy sales without inventing gross profit', () => {
