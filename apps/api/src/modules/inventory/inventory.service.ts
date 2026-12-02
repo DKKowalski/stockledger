@@ -608,7 +608,7 @@ export class InventoryService {
       // payment note of its checkout or the refund note of its return. Records made one item at a time
       // (Sell page sales, Movements-page returns) have no note.
       const records = await tx.query(this.prisma.client.raw.sql`
-        SELECT m.location_id AS "locationId", m.type::text AS type, m.unit_price_cents AS "unitPriceCents", m.quantity,
+        SELECT m.location_id AS "locationId", m.type::text AS type, m.unit_price_cents AS "unitPriceCents", m.quantity, m.corrects_movement_id AS "correctsMovementId",
           COALESCE(s.id, r.id, m.id) AS "recordId", COALESCE(s.tender_method::text, r.refund_method::text) AS method
         FROM public.stock_movements m
         JOIN public.locations place ON place.company_id = m.company_id AND place.id = m.location_id
@@ -619,7 +619,7 @@ export class InventoryService {
         LEFT JOIN public.sale_returns r ON r.company_id = a.company_id AND r.id = a.return_id
         WHERE m.company_id = ${companyId}::uuid AND m.movement_date = ${date}::date AND m.type IN ('sale', 'return_in')
           AND place.type = 'shop' AND (${locationId ?? ''} = '' OR m.location_id = NULLIF(${locationId ?? ''}, '')::uuid)
-      `.returnsRow({ locationId: 'pg/uuid@1', type: 'pg/text@1', unitPriceCents: 'pg/int4@1', quantity: 'pg/int4@1', recordId: 'pg/uuid@1', method: 'pg/text@1' }).build());
+      `.returnsRow({ locationId: 'pg/uuid@1', type: 'pg/text@1', unitPriceCents: 'pg/int4@1', quantity: 'pg/int4@1', correctsMovementId: 'pg/uuid@1', recordId: 'pg/uuid@1', method: 'pg/text@1' }).build());
       return { date, locations: buildCashSummary(locations, records) };
     }, { consistentSnapshot: true });
   }
@@ -694,7 +694,7 @@ export class InventoryService {
     });
   }
 
-  private async recordMovement(tx: PrismaTransaction, actor: Actor, body: CreateMovementDto) {
+  private async recordMovement(tx: PrismaTransaction, actor: Actor, body: CreateMovementDto & { correctsMovementId?: string }) {
     const scope = await this.scope(tx, actor.companyId, body.itemId);
     const company = await tx.orm.public.Company.first({ id: actor.companyId });
     if (!company) throw new UnauthorizedException('Business no longer exists');
@@ -808,6 +808,8 @@ export class InventoryService {
       costTotalCents,
       supplierId: body.type === StockMovementType.PURCHASE ? body.supplierId ?? null : null,
       relatedMovementId,
+      // Only a sale correction passes this; it reverses its sale (see removeMovement).
+      correctsMovementId: body.correctsMovementId ?? null,
       stockCountId: null,
       movementDate: body.movementDate,
       reference: body.reference?.trim() ? (body.reference.trim() as Varchar<80>) : null,
@@ -815,7 +817,7 @@ export class InventoryService {
     });
     if (nextPool) {
       await saveRecordedPool(tx, actor.companyId, item.id, nextPool);
-      if (body.type === StockMovementType.RETURN_IN) await this.audit(tx, actor, 'inventory.customer_returned', 'stock_movement', movement.id, {
+      if (body.type === StockMovementType.RETURN_IN) await this.audit(tx, actor, body.correctsMovementId ? 'inventory.sale_corrected' : 'inventory.customer_returned', 'stock_movement', movement.id, {
         originalMovementId: relatedMovementId, quantity: body.quantity, valueCents: costTotalCents,
         quantityAfter: nextPool.quantity, valueAfterCents: nextPool.valueCents,
       });
@@ -862,7 +864,7 @@ export class InventoryService {
       const company = await tx.orm.public.Company.first({ id: actor.companyId });
       const returned = await this.recordMovement(tx, actor, {
         itemId, locationId: movement.locationId, type: StockMovementType.RETURN_IN,
-        quantity: movement.quantity - alreadyReturned, relatedMovementId: id,
+        quantity: movement.quantity - alreadyReturned, relatedMovementId: id, correctsMovementId: id,
         movementDate: calendarDay(new Date(), company?.timeZone), note: `Sale correction for ${id}. Original sale retained.`,
       });
       return { id, correctionId: returned.id };
