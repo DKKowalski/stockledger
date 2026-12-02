@@ -15,13 +15,13 @@ type MotionTabsProps<Value extends string> = {
 export function MotionTabs<Value extends string>({ items, onValueChange, value, ...props }: MotionTabsProps<Value>) {
   const listRef = useRef<HTMLDivElement>(null);
   const buttonRefs = useRef(new Map<Value, HTMLButtonElement>());
-  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  const [indicator, setIndicator] = useState({ left: 0, width: 0, track: 0 });
   const [ready, setReady] = useState(false);
 
   const measure = useCallback(() => {
     const activeButton = buttonRefs.current.get(value);
-    if (!activeButton) return;
-    setIndicator({ left: activeButton.offsetLeft, width: activeButton.offsetWidth });
+    if (!activeButton || !listRef.current) return;
+    setIndicator({ left: activeButton.offsetLeft, width: activeButton.offsetWidth, track: listRef.current.scrollWidth });
   }, [value]);
 
   useLayoutEffect(() => {
@@ -59,7 +59,8 @@ export function MotionTabs<Value extends string>({ items, onValueChange, value, 
     <span
       aria-hidden="true"
       className="motion-tabs-indicator"
-      style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }}
+      // The indicator spans the whole track and is clipped to the active tab, so only clip-path animates (no layout).
+      style={{ width: indicator.track, clipPath: `inset(0 ${indicator.track - indicator.left - indicator.width}px 0 ${indicator.left}px round 9px)` }}
     />
     {items.map((item, index) => <button
       aria-selected={value === item.value}
