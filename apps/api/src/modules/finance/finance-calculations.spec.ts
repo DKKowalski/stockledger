@@ -27,7 +27,7 @@ describe('finance report calculations', () => {
     const input = { ...source, movements: [...source.movements, movement('2026-01-10', StockMovementType.SALE, { unitCostCents: null })] };
     const report = build(2026, input, [category], entries, []);
     for (const month of report.months) {
-      const profit = buildProfitability([], [], input.movements, { days: 30, from: month.from, to: month.to, locationId: null, locationType: null, itemId: null, category: null }, new Date(), input.discounts).summary;
+      const profit = buildProfitability([], [], input.movements, { days: 30, from: month.from, to: month.to, locationId: null, locationType: null, itemId: null, category: null }, input.discounts).summary;
       expect(line(month, 'revenue').actualCents - line(month, 'other_revenue').actualCents).toBe(profit.netSalesCents);
       expect(line(month, 'cogs').actualCents).toBe(profit.cogsCents);
       expect(line(month, 'gross_profit').actualCents - line(month, 'other_revenue').actualCents).toBe(profit.grossProfitCents);
@@ -83,7 +83,7 @@ describe('finance report calculations', () => {
     expect(line(report.yearly, 'net_profit').actualCents).toBe(800);
   });
   it('matches a whole-year Profitability range, not only the individual months', () => {
-    const profit = buildProfitability([], [], source.movements, { days: 30, from: '2026-01-01', to: '2026-12-31', locationId: null, locationType: null, itemId: null, category: null }, new Date(), source.discounts).summary;
+    const profit = buildProfitability([], [], source.movements, { days: 30, from: '2026-01-01', to: '2026-12-31', locationId: null, locationType: null, itemId: null, category: null }, source.discounts).summary;
     const report = build(2026, source, [category], entries, []);
     expect(report.yearly.profitability).toMatchObject({ netSalesCents: profit.netSalesCents, grossProfitCents: profit.grossProfitCents, inventoryLossCents: profit.inventoryLossCents });
     expect(line(report.yearly, 'revenue').actualCents).toBe(profit.netSalesCents + 300);
