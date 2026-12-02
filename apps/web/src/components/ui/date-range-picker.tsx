@@ -18,8 +18,8 @@ export function DateRangePicker({ value, onChange, allowAll = false, label = 'Re
   const openAfterPreset = useRef(false);
   const customTrigger = useRef<HTMLButtonElement>(null);
   const presetScroll = useRef({ x: 0, y: 0 });
-  const initial = rangeQuery(value, settings?.timeZone);
-  const today = companyDay(settings?.timeZone);
+  const initial = rangeQuery(value, settings.timeZone);
+  const today = companyDay(settings.timeZone);
   const [custom, setCustom] = useState(Boolean(value.from) && !value.preset);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(initial.from ?? today);
@@ -30,7 +30,7 @@ export function DateRangePicker({ value, onChange, allowAll = false, label = 'Re
   const unchanged = !value.preset && value.from === from && value.to === to;
   const apply = () => { if (!invalid) { onChange({ days: value.days, from, to }); setOpen(false); } };
   const showCalendar = (next: boolean) => {
-    if (next) { const current = rangeQuery(value, settings?.timeZone); setFrom(current.from ?? today); setTo(current.to ?? today); }
+    if (next) { const current = rangeQuery(value, settings.timeZone); setFrom(current.from ?? today); setTo(current.to ?? today); }
     setOpen(next);
   };
   const presets = [{ value: 'today', label: 'Today' }, { value: '7', label: 'Last 7 days' }, { value: '30', label: 'Last 30 days' }, { value: '90', label: 'Last 90 days' }, { value: 'this_month', label: 'This month' }, { value: 'last_month', label: 'Last month' }];
@@ -43,7 +43,7 @@ export function DateRangePicker({ value, onChange, allowAll = false, label = 'Re
       openAfterPreset.current = false;
       setCustom(false);
       setOpen(false);
-      if (NAMED_PRESETS.includes(preset)) onChange({ days: value.days, preset: preset as DatePreset, ...presetRange(preset as DatePreset, settings?.timeZone) });
+      if (NAMED_PRESETS.includes(preset)) onChange({ days: value.days, preset: preset as DatePreset, ...presetRange(preset as DatePreset, settings.timeZone) });
       else onChange({ days: preset === 'all' ? null : Number(preset) });
     }
   };

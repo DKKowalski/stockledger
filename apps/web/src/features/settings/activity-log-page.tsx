@@ -67,7 +67,7 @@ export function ActivityLogPage() {
     if (!accessToken) return;
     setError(null);
     try {
-      setEvents(await api.activity(accessToken, rangeQuery(range, settings?.timeZone)));
+      setEvents(await api.activity(accessToken, rangeQuery(range, settings.timeZone)));
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) signOut();
       else setError(caught instanceof Error ? caught.message : 'Could not load business activity');

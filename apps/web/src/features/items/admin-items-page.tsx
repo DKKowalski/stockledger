@@ -98,7 +98,7 @@ export function AdminItemsPage() {
       </>}
     />
     {importOpen && <SpreadsheetImportPanel onClose={() => setImportOpen(false)} />}
-    {addOpen && <AddItemPanel key={`${settings?.defaultUnit}:${settings?.defaultReorderLevel}:${settings?.defaultLocationId}`} onClose={() => setAddOpen(false)} />}
+    {addOpen && <AddItemPanel key={`${settings.defaultUnit}:${settings.defaultReorderLevel}:${settings.defaultLocationId}`} onClose={() => setAddOpen(false)} />}
 
     <div className="catalog-filters" role="group" aria-label="Quick filters">
       {filters.map((option) => <button

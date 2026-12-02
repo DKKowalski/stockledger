@@ -84,7 +84,7 @@ export function DataExportsPage() {
     if (!accessToken || downloading) return;
     setDownloading(type);
     try {
-      const file = await api.exportData(accessToken, type, type === 'movements' || type === 'activity' ? rangeQuery(range, settings?.timeZone) : {});
+      const file = await api.exportData(accessToken, type, type === 'movements' || type === 'activity' ? rangeQuery(range, settings.timeZone) : {});
       saveFile(file.blob, file.filename);
       toast.success('Data export ready', { description: `${file.filename} has been downloaded.` });
       void api.dataSummary(accessToken).then(setSummary).catch(() => undefined);
@@ -156,9 +156,9 @@ export function DataExportsPage() {
       {!deletionOpen ? <button className="button danger-button" disabled={user?.isDemo} onClick={() => setDeletionOpen(true)} type="button">Delete workspace</button> : <div className="workspace-delete-form">
         {deletionError && <div className="form-error" role="alert">{deletionError}</div>}
         <p>Download anything you need first. This cannot be undone.</p>
-        <label><span>Type <strong>{settings?.name}</strong></span><InputControl autoComplete="off" value={confirmation} onValueChange={setConfirmation} /></label>
+        <label><span>Type <strong>{settings.name}</strong></span><InputControl autoComplete="off" value={confirmation} onValueChange={setConfirmation} /></label>
         <label><span>Current password</span><InputControl autoComplete="current-password" type="password" value={password} onValueChange={setPassword} /></label>
-        <div className="workspace-delete-actions"><button className="button secondary" onClick={() => { setDeletionOpen(false); setConfirmation(''); setPassword(''); setDeletionError(null); }} type="button">Cancel</button><button className="button danger-button" disabled={deleting || !password || confirmation !== settings?.name} onClick={() => void deleteWorkspace()} type="button">{deleting ? 'Deleting workspace' : 'Delete permanently'}</button></div>
+        <div className="workspace-delete-actions"><button className="button secondary" onClick={() => { setDeletionOpen(false); setConfirmation(''); setPassword(''); setDeletionError(null); }} type="button">Cancel</button><button className="button danger-button" disabled={deleting || !password || confirmation !== settings.name} onClick={() => void deleteWorkspace()} type="button">{deleting ? 'Deleting workspace' : 'Delete permanently'}</button></div>
       </div>}
     </section>
   </>;

@@ -2,7 +2,7 @@ import { lazy, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ApiError, api } from './api';
 import { InventoryProvider } from './app/inventory-store';
-import { CompanySettingsProvider, useCompanySettings } from './app/company-settings-store';
+import { CompanySettingsProvider, useCompanySettingsStatus } from './app/company-settings-store';
 import { FeatureBoundary } from './components/feature-boundary';
 const RoleWorkspace = lazy(() => import('./app/role-workspace').then(m => ({ default: m.RoleWorkspace })));
 import { useAuth } from './auth-context';
@@ -125,7 +125,7 @@ function WorkspaceProviders({ children }: { children: ReactNode }) {
 
 // Forms must mount after the company time zone is known so their default day is correct.
 function CompanyWorkspace({ children }: { children: ReactNode }) {
-  const { loading, settings, error, refresh } = useCompanySettings();
+  const { loading, settings, error, refresh } = useCompanySettingsStatus();
   const { signOut } = useAuth();
   return <>
     {error && <WorkspaceErrorState error={{ title: 'Business settings could not load.', description: 'Retry to use the correct currency and business dates. Your entries are kept.' }} onRetry={() => void refresh()} onSignOut={signOut} />}

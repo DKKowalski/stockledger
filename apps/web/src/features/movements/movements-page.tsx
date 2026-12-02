@@ -50,7 +50,7 @@ export function MovementsPage() {
     destinationLocationId: searchParams.get('destination') ?? '',
     type: (searchParams.get('type') === 'transfer' ? 'transfer' : 'purchase') as MovementType,
     quantity: '',
-    movementDate: companyDay(settings?.timeZone),
+    movementDate: companyDay(settings.timeZone),
     reference: '',
     note: '',
     unitCost: '',
@@ -89,20 +89,20 @@ export function MovementsPage() {
   useEffect(() => {
     if (!accessToken) return;
     let active = true;
-    void api.movementLedger(accessToken, { ...rangeQuery(range, settings?.timeZone), type: filter === 'all' ? undefined : filter, offset: 0, limit: LEDGER_PAGE })
+    void api.movementLedger(accessToken, { ...rangeQuery(range, settings.timeZone), type: filter === 'all' ? undefined : filter, offset: 0, limit: LEDGER_PAGE })
       .then((page) => { if (active) setLedger({ rows: page.movements, total: page.total }); })
       .catch(() => { if (active) toast.error('Could not load the movement ledger'); });
     void api.returnableSales(accessToken, saleSearch)
       .then((next) => { if (active) setSales(next); })
       .catch(() => { if (active) setSales([]); });
     return () => { active = false; };
-  }, [accessToken, filter, generatedAt, range, settings?.timeZone, saleSearch]);
+  }, [accessToken, filter, generatedAt, range, settings.timeZone, saleSearch]);
 
   const loadMore = async () => {
     if (!accessToken || !ledger) return;
     setLoadingMore(true);
     try {
-      const page = await api.movementLedger(accessToken, { ...rangeQuery(range, settings?.timeZone), type: filter === 'all' ? undefined : filter, offset: ledger.rows.length, limit: LEDGER_PAGE });
+      const page = await api.movementLedger(accessToken, { ...rangeQuery(range, settings.timeZone), type: filter === 'all' ? undefined : filter, offset: ledger.rows.length, limit: LEDGER_PAGE });
       setLedger((current) => current && { rows: [...current.rows, ...page.movements], total: page.total });
     } catch {
       toast.error('Could not load more movements');
@@ -212,7 +212,7 @@ export function MovementsPage() {
               <Input className={inputClass} type="number" min="1" max={returnableQuantity} required value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} />
             </Label>
             {form.type === 'purchase' && <Label className={fieldClass}>
-              {selectedItem ? `Cost per ${selectedItem.unit} (${settings?.currency ?? 'GHS'})` : 'Unit cost'}
+              {selectedItem ? `Cost per ${selectedItem.unit} (${settings.currency})` : 'Unit cost'}
               <Input className={inputClass} type="number" min="0" step="0.01" required value={form.unitCost} onChange={(event) => setForm({ ...form, unitCost: event.target.value })} />
             </Label>}
             <Label className={fieldClass}>
@@ -230,9 +230,9 @@ export function MovementsPage() {
                 </div>
                 <AsyncActionButton motion={false} className="h-11 px-4" disabled={busy || !items.length} idleLabel="Save receipt" pendingLabel="Saving receipt" state={saveAction.state} successLabel="Saved" />
               </div>
-              <details className="col-span-full min-w-0" open={settings?.requirePurchaseSource || undefined}>
+              <details className="col-span-full min-w-0" open={settings.requirePurchaseSource || undefined}>
                 <summary className="min-h-11 cursor-pointer py-2 font-semibold text-accent-foreground">
-                  {settings?.requirePurchaseSource ? 'Delivery details — supplier or reference required' : 'Optional delivery details'}
+                  {settings.requirePurchaseSource ? 'Delivery details — supplier or reference required' : 'Optional delivery details'}
                 </summary>
                 <div className={formGridClass}>
                   <Label className={fieldClass}>
@@ -246,7 +246,7 @@ export function MovementsPage() {
                   </Label>
                   <Label className={fieldClass}>
                     Reference
-                    <Input className={inputClass} required={Boolean(settings?.requirePurchaseSource && !form.supplierId)} value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
+                    <Input className={inputClass} required={Boolean(settings.requirePurchaseSource && !form.supplierId)} value={form.reference} onChange={(event) => setForm({ ...form, reference: event.target.value })} />
                   </Label>
                   <Label className={fieldClass}>
                     Note
@@ -261,7 +261,7 @@ export function MovementsPage() {
               </Label>
               <Label className={fieldClass}>
                 Note
-                <Input className={inputClass} required={Boolean(form.type === 'damage' && settings?.requireAdjustmentReason)} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
+                <Input className={inputClass} required={Boolean(form.type === 'damage' && settings.requireAdjustmentReason)} value={form.note} onChange={(event) => setForm({ ...form, note: event.target.value })} />
               </Label>
               <AsyncActionButton motion={false} className="h-11 px-4" disabled={busy || !items.length} idleLabel="Save movement" pendingLabel="Saving" state={saveAction.state} successLabel="Saved" />
             </>}

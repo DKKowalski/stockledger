@@ -4,12 +4,16 @@ import { useAuth } from '../auth-context';
 import { formatMoney } from '../lib/presentation';
 import type { CompanyProfileSettings, CompanySettings, InventorySettings, TerminologySettings } from '../types';
 
-type CompanySettingsStore = {
+type CompanySettingsStatus = {
   settings: CompanySettings | null;
   loading: boolean;
   refreshing: boolean;
   refresh: () => Promise<void>;
   error: string | null;
+};
+
+type CompanySettingsStore = Omit<CompanySettingsStatus, 'settings' | 'loading'> & {
+  settings: CompanySettings;
   save: (settings: CompanyProfileSettings) => Promise<CompanySettings>;
   saveInventory: (settings: InventorySettings) => Promise<CompanySettings>;
   saveTerminology: (settings: TerminologySettings) => Promise<CompanySettings>;
@@ -20,13 +24,27 @@ type CompanySettingsStore = {
   terms: { item: string; items: string; Item: string; Items: string; shop: string; shops: string; Shop: string; Shops: string; warehouse: string; warehouses: string; Warehouse: string; Warehouses: string };
 };
 
-const CompanySettingsContext = createContext<CompanySettingsStore | null>(null);
+const CompanySettingsContext = createContext<{ status: CompanySettingsStatus; store: CompanySettingsStore | null } | null>(null);
 
+function useCompanySettingsContext() {
+  const context = useContext(CompanySettingsContext);
+  if (!context) throw new Error('Missing company settings store');
+  return context;
+}
+
+// Workspace pages mount only once settings have loaded (see CompanyWorkspace in App.tsx),
+// so they read the company's currency, time zone and terms without fallbacks.
 // eslint-disable-next-line react-refresh/only-export-components
 export function useCompanySettings() {
-  const store = useContext(CompanySettingsContext);
-  if (!store) throw new Error('Missing company settings store');
+  const { store } = useCompanySettingsContext();
+  if (!store) throw new Error('Company settings were read before they loaded');
   return store;
+}
+
+// For the workspace gate, which shows loading and errors before settings exist.
+// eslint-disable-next-line react-refresh/only-export-components
+export function useCompanySettingsStatus() {
+  return useCompanySettingsContext().status;
 }
 
 export function CompanySettingsProvider({ children }: { children: ReactNode }) {
@@ -82,56 +100,49 @@ export function CompanySettingsProvider({ children }: { children: ReactNode }) {
     return saved;
   }, [accessToken]);
 
-  const money = useCallback((cents: number) => {
-    const currency = settings?.currency ?? 'GHS';
-    return formatMoney(cents, currency);
-  }, [settings?.currency]);
+  const currency = settings?.currency;
+  const dateFormat = settings?.dateFormat;
+  const timeZone = settings?.timeZone;
+  const formats = useMemo(() => currency && dateFormat && timeZone ? companyFormats(currency, dateFormat, timeZone) : null, [currency, dateFormat, timeZone]);
 
-  const calendarDate = useCallback((value: string) => {
-    const date = new Date(`${value}T00:00:00Z`);
-    if (settings?.dateFormat === 'year_month_day') return value;
-    return new Intl.DateTimeFormat(settings?.dateFormat === 'month_day_year' ? 'en-US' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(date);
-  }, [settings?.dateFormat]);
+  const itemTerm = settings?.itemTerm;
+  const shopTerm = settings?.shopTerm;
+  const warehouseTerm = settings?.warehouseTerm;
+  const terms = useMemo(() => itemTerm && shopTerm && warehouseTerm ? companyTerms(itemTerm, shopTerm, warehouseTerm) : null, [itemTerm, shopTerm, warehouseTerm]);
 
-  const memberDate = useCallback((value: string) => {
+  const refreshing = sessionVersion !== loadedVersion;
+  const status = useMemo(() => ({ settings, loading, refreshing, refresh, error }), [settings, loading, refreshing, refresh, error]);
+  const store = useMemo(() => settings && formats && terms
+    ? { settings, refreshing, refresh, error, save, saveInventory, saveTerminology, ...formats, terms }
+    : null, [settings, refreshing, refresh, error, save, saveInventory, saveTerminology, formats, terms]);
+  const value = useMemo(() => ({ status, store }), [status, store]);
+  return <CompanySettingsContext.Provider value={value}>{children}</CompanySettingsContext.Provider>;
+}
+
+function companyFormats(currency: CompanySettings['currency'], dateFormat: CompanySettings['dateFormat'], timeZone: string) {
+  const locale = dateFormat === 'month_day_year' ? 'en-US' : 'en-GB';
+  const money = (cents: number) => formatMoney(cents, currency);
+  const calendarDate = (value: string) => {
+    if (dateFormat === 'year_month_day') return value;
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+  };
+  const memberDate = (value: string) => {
     const date = new Date(value);
-    const timeZone = settings?.timeZone ?? 'Africa/Accra';
-    if (settings?.dateFormat === 'year_month_day') {
+    if (dateFormat === 'year_month_day') {
       const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone }).formatToParts(date);
       const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value ?? '';
       return `${part('year')}-${part('month')}-${part('day')}`;
     }
-    return new Intl.DateTimeFormat(settings?.dateFormat === 'month_day_year' ? 'en-US' : 'en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone,
-    }).format(date);
-  }, [settings?.dateFormat, settings?.timeZone]);
+    return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone }).format(date);
+  };
+  const dateTime = (value: string) => new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone,
+  }).format(new Date(value));
+  return { money, calendarDate, memberDate, dateTime };
+}
 
-  const dateTime = useCallback((value: string) => new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: settings?.timeZone ?? 'Africa/Accra',
-  }).format(new Date(value)), [settings?.timeZone]);
-
-  const terms = useMemo(() => {
-    const item = settings?.itemTerm ?? 'item';
-    const shop = settings?.shopTerm ?? 'shop';
-    const warehouse = settings?.warehouseTerm ?? 'warehouse';
-    const plural = (value: string) => value === 'branch' ? 'branches' : `${value}s`;
-    const cap = (value: string) => value[0]!.toUpperCase() + value.slice(1);
-    return { item, items: plural(item), Item: cap(item), Items: cap(plural(item)), shop, shops: plural(shop), Shop: cap(shop), Shops: cap(plural(shop)), warehouse, warehouses: plural(warehouse), Warehouse: cap(warehouse), Warehouses: cap(plural(warehouse)) };
-  }, [settings?.itemTerm, settings?.shopTerm, settings?.warehouseTerm]);
-
-  const store = useMemo(() => ({ settings, loading, refreshing: sessionVersion !== loadedVersion, refresh, error, save, saveInventory, saveTerminology, money, calendarDate, memberDate, dateTime, terms }), [settings, loading, sessionVersion, loadedVersion, refresh, error, save, saveInventory, saveTerminology, money, calendarDate, memberDate, dateTime, terms]);
-  return <CompanySettingsContext.Provider value={store}>{children}</CompanySettingsContext.Provider>;
+function companyTerms(item: string, shop: string, warehouse: string) {
+  const plural = (value: string) => value === 'branch' ? 'branches' : `${value}s`;
+  const cap = (value: string) => value[0]!.toUpperCase() + value.slice(1);
+  return { item, items: plural(item), Item: cap(item), Items: cap(plural(item)), shop, shops: plural(shop), Shop: cap(shop), Shops: cap(plural(shop)), warehouse, warehouses: plural(warehouse), Warehouse: cap(warehouse), Warehouses: cap(plural(warehouse)) };
 }

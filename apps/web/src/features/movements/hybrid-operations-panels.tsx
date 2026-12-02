@@ -115,7 +115,7 @@ function CustomerReturns() {
     [refundMethod, setRefundMethod] = useState<RefundMethod | ''>(''),
     [reference, setReference] = useState(''),
     [reason, setReason] = useState(''),
-    [date, setDate] = useState(companyDay(settings?.timeZone)),
+    [date, setDate] = useState(companyDay(settings.timeZone)),
     [confirmed, setConfirmed] = useState(false),
     [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -452,7 +452,7 @@ function StockOperations() {
     [free, setFree] = useState(false),
     [reference, setReference] = useState(''),
     [reason, setReason] = useState(''),
-    [date, setDate] = useState(companyDay(settings?.timeZone)),
+    [date, setDate] = useState(companyDay(settings.timeZone)),
     [confirmed, setConfirmed] = useState(false),
     [error, setError] = useState<string | null>(null);
   useEffect(() => {

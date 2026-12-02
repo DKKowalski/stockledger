@@ -24,7 +24,7 @@ export function BankingPage() {
 function BankingWorkspace() {
   const { accessToken, user, signOut } = useAuth();
   const { settings } = useCompanySettings();
-  const today = companyDay(settings?.timeZone);
+  const today = companyDay(settings.timeZone);
   const thisYear = Number(today.slice(0, 4));
   const thisMonth = Number(today.slice(5, 7));
   // Open on the last completed month: that is the one whose profit is ready to bank.

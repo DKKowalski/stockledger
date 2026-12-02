@@ -44,7 +44,7 @@ const pricingLabels = { retail: 'Normal price', bulk: 'Quantity discount', box: 
 export function Checkout({ enabled }: { enabled: boolean }) {
   const { user, accessToken } = useAuth();
   const { snapshot, mutate, refresh, busy: inventoryBusy, error: inventoryError } = useInventoryStore();
-  const { settings, loading: settingsLoading, terms } = useCompanySettings();
+  const { settings, terms } = useCompanySettings();
   const [searchParams] = useSearchParams();
   const [itemId, setItemId] = useState(searchParams.get('item') ?? '');
   const [quantity, setQuantity] = useState('');
@@ -76,7 +76,7 @@ export function Checkout({ enabled }: { enabled: boolean }) {
   const shopName = snapshot?.locations.find((location) => location.id === user?.locationId)?.name ?? `your ${terms.shop}`;
   const positions = snapshot?.positions.filter((position) => position.closing > 0 && position.item.isActive && position.location.id === user?.locationId) ?? [];
   const selected = positions.find((position) => position.item.id === itemId);
-  const money = (cents: number, currency = quote?.currency ?? completed?.currency ?? settings?.currency ?? 'GHS') => formatMoney(cents, currency);
+  const money = (cents: number, currency = quote?.currency ?? completed?.currency ?? settings.currency) => formatMoney(cents, currency);
   const run = async (action: () => Promise<void>) => {
     if (running.current) return;
     running.current = true; setBusy(true); setError(null); setMessage(null);
@@ -174,7 +174,7 @@ export function Checkout({ enabled }: { enabled: boolean }) {
           <Button type="button" variant="outline" className="h-11 px-4" disabled={busy} onClick={() => void run(() => send(pending))}>Retry same sale</Button>
         </div>
       </div> : <form className="grid gap-4" onSubmit={review}>
-        <fieldset className={fieldsetClass} disabled={busy || inventoryBusy || settingsLoading || !settings || !!inventoryError || !enabled}>
+        <fieldset className={fieldsetClass} disabled={busy || inventoryBusy || !!inventoryError || !enabled}>
           <Label className="grid gap-2"><span>{terms.Item}</span><ProductPicker items={snapshot?.items.filter(item => item.isActive) ?? []} locationId={user?.locationId} selling value={itemId} onValueChange={(value) => { setItemId(value); setQuote(null); }} /></Label>
           <div className="grid gap-2"><Label htmlFor="checkout-quantity">Quantity{selected && <small className="selected-availability block text-[13px] font-medium text-muted-foreground">{selected.closing} {selected.item.unit} available at {shopName}</small>}</Label><Input id="checkout-quantity" className="h-11" aria-label="Quantity" type="number" min="1" max={selected?.closing} value={quantity} onChange={event => { setQuantity(event.target.value); setQuote(null); }} /></div>
           <Button type="button" variant="outline" className="h-11 px-4" disabled={!selected} onClick={add}>Add to basket</Button>
@@ -185,7 +185,7 @@ export function Checkout({ enabled }: { enabled: boolean }) {
             const qtyId = `basket-qty-${line.itemId}`;
             return <Card size="sm" key={line.itemId} role="group" aria-label={item?.name ?? 'Unavailable item'} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-3.5">
               <b className="col-span-full text-sm [overflow-wrap:anywhere]">{item?.name ?? 'Unavailable item'}</b>
-              <p className="col-span-full text-[13px] text-muted-foreground">{available} {item?.unit} available{item?.sellingPriceCents != null && <> · {money(item.sellingPriceCents, settings?.currency ?? 'GHS')} each</>}</p>
+              <p className="col-span-full text-[13px] text-muted-foreground">{available} {item?.unit} available{item?.sellingPriceCents != null && <> · {money(item.sellingPriceCents, settings.currency)} each</>}</p>
               <div className="col-start-1 mt-2 grid max-w-[180px] gap-1"><Label htmlFor={qtyId} className="text-[13px] font-semibold text-foreground">Quantity{item?.unit ? ` (${item.unit})` : ''}</Label><Input id={qtyId} className="h-11" aria-label={`Quantity for ${item?.name}`} type="number" inputMode="numeric" min="1" max={available} required value={String(line.quantity || '')} onChange={event => { const value = event.target.value; setBasket(current => current.map(l => l.itemId === line.itemId ? {...l,quantity:Number(value)} : l)); setQuote(null); }} /></div>
               {quoteLine && <p className="col-start-2 row-start-3 mt-2 text-right text-[13px]">Line total <b>{money(quoteLine.totalCents)}</b></p>}
               <Button type="button" variant="link" className="col-span-full mt-1 h-11 justify-self-start px-1 text-[13px] text-muted-foreground underline hover:text-foreground" aria-label={`Remove ${item?.name}`} onClick={() => { setBasket(current => current.filter(l => l.itemId !== line.itemId)); setQuote(null); }}>Remove</Button>

@@ -35,7 +35,7 @@ export function DatePicker({ label, value, onValueChange, name, id, required, mi
         <span className={date ? 'select-value' : 'select-value date-placeholder'}>{display}</span><CalendarDays size={17} aria-hidden="true" />
       </Popover.Trigger>
       <CalendarPopup returnFocus={trigger} label={`Choose ${label.toLowerCase()}`} footer={!required ? <div className="calendar-footer"><button type="button" className="button secondary" onClick={() => change('')}>Clear date</button></div> : undefined}>
-        <Calendar mode="single" selected={date} defaultMonth={date ?? parseCalendarDate(companyDay(settings?.timeZone))} required={required} startMonth={min ? parseCalendarDate(min) : new Date(1900, 0)} endMonth={max ? parseCalendarDate(max) : new Date(Number(companyDay(settings?.timeZone).slice(0, 4)) + 20, 11)} disabled={[...(min ? [{ before: parseCalendarDate(min)! }] : []), ...(max ? [{ after: parseCalendarDate(max)! }] : [])]} onSelect={(_selected: Date | undefined, day: Date) => change(calendarDateValue(day))} />
+        <Calendar mode="single" selected={date} defaultMonth={date ?? parseCalendarDate(companyDay(settings.timeZone))} required={required} startMonth={min ? parseCalendarDate(min) : new Date(1900, 0)} endMonth={max ? parseCalendarDate(max) : new Date(Number(companyDay(settings.timeZone).slice(0, 4)) + 20, 11)} disabled={[...(min ? [{ before: parseCalendarDate(min)! }] : []), ...(max ? [{ after: parseCalendarDate(max)! }] : [])]} onSelect={(_selected: Date | undefined, day: Date) => change(calendarDateValue(day))} />
       </CalendarPopup>
     </Popover.Root>
     {/* A text proxy participates in native form validation and FormData without exposing a device date UI. */}

@@ -3,7 +3,6 @@ import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useCompanySettings } from '../../app/company-settings-store';
 import { PageHeader } from '../../components/inventory-ui';
-import { StockLedgerMark } from '../../components/stockledger-mark';
 import { InputControl } from '../../components/ui/input-control';
 import { SelectControl } from '../../components/ui/select-control';
 import { formatMoney } from '../../lib/presentation';
@@ -41,11 +40,7 @@ const dateFormats = [
 ] as const;
 
 export function BusinessSettingsPage() {
-  const { settings, loading, error } = useCompanySettings();
-
-  if (loading && !settings) return <div className="empty page-state"><StockLedgerMark animated size={40} /><p>Loading business settings</p></div>;
-  if (!settings) return <><PageHeader title="Business settings" /><div className="form-error settings-page-error" role="alert">{error ?? 'Business settings are not available'}</div></>;
-
+  const { settings, error } = useCompanySettings();
   return <BusinessSettingsForm key={JSON.stringify(settings)} initialSettings={settings} loadError={error} />;
 }
 
