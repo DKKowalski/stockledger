@@ -217,6 +217,7 @@ async function returnInputFor(
     movementDate: '2026-10-21',
     reason: 'Documented synthetic customer return',
     reference: 'RETURN-TEST',
+    refundMethod: 'cash',
     confirmed: true,
     lines: [{ itemId: f.item.id, quantity, disposition }],
   };
@@ -305,6 +306,7 @@ describe('original-allocation returns and complete exact stock operations', () =
     expect(first.body.result).toMatchObject({
       refundCents: 184,
       cogsCents: 101,
+      refundMethod: 'cash',
       refundStatus: 'not_processed',
     });
     expect((await current(f)).body).toMatchObject({ quantity: 4, valueCents: 1001 });
@@ -312,7 +314,7 @@ describe('original-allocation returns and complete exact stock operations', () =
     expect(rest.body.result).toMatchObject({ refundCents: 366, cogsCents: 201 });
     expect((await current(f)).body).toMatchObject({ quantity: 4, valueCents: 1001 });
     expect(await db.orm.public.Sale.first({ id: sale.id })).toEqual(original);
-    const profit = (await request(`/inventory/profitability?itemId=${f.item.id}`, f.tokens.admin)).body
+    const profit = (await request(`/inventory/profitability?itemId=${f.item.id}&from=2026-10-01&to=2026-10-31`, f.tokens.admin)).body
       .summary;
     expect(profit).toMatchObject({ netSalesCents: 0, cogsCents: 0, inventoryLossCents: 201 });
     expect((await prepareReturn(f, await returnInputFor(f, sale.id, 1))).status).toBe(409);
@@ -350,6 +352,27 @@ describe('original-allocation returns and complete exact stock operations', () =
       unpaid: false,
     });
     expect(await src((await sell(f, 1)).id)).toBeNull();
+  });
+  it('requires a refund note, stores it, and allows only Not refunded for an unpaid sale', async () => {
+    const f = await stocked();
+    await pricing(f);
+    const paid = await sell(f, 1, { method: 'cash', amountReceivedCents: 200 });
+    const { refundMethod: _omitted, ...withoutNote } = await returnInputFor(f, paid.id);
+    expect((await prepareReturn(f, withoutNote)).status).toBe(400);
+    expect((await prepareReturn(f, { ...withoutNote, refundMethod: 'bank' })).status).toBe(400);
+    const momo = await prepareReturn(f, { ...withoutNote, refundMethod: 'momo' });
+    expect(momo.status, JSON.stringify(momo.body)).toBe(201);
+    const applied = await applyReturn(f, momo.key);
+    expect(applied.body.result).toMatchObject({ refundMethod: 'momo' });
+    const audit = (await db.orm.public.AuditEvent.where({ companyId: f.company.id }).all()).find(
+      (event) => event.action === 'inventory.sale_returned',
+    );
+    expect(audit?.metadata).toMatchObject({ refundMethod: 'momo' });
+
+    const unpaid = await sell(f, 1, { method: 'unpaid', amountReceivedCents: 0 });
+    const unpaidInput = await returnInputFor(f, unpaid.id);
+    expect((await prepareReturn(f, unpaidInput)).status).toBe(409);
+    expect((await prepareReturn(f, { ...unpaidInput, refundMethod: 'none' })).status).toBe(201);
   });
   it('reverses only remaining allocations after a partial return and retains readable results after flag-off', async () => {
     const f = await stocked();
@@ -472,7 +495,7 @@ describe('original-allocation returns and complete exact stock operations', () =
       r.body.entries.reduce((s: number, e: { valueDeltaCents: number }) => s + e.valueDeltaCents, 0),
     ).toBe(-302);
     expect((await current(f)).body).toMatchObject({ quantity: 0, valueCents: 0 });
-    expect((await request('/inventory/profitability', f.tokens.admin)).body.summary.inventoryLossCents).toBe(
+    expect((await request('/inventory/profitability?from=2026-10-01&to=2026-10-31', f.tokens.admin)).body.summary.inventoryLossCents).toBe(
       302,
     );
     const counted = await stocked();

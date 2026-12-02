@@ -11,6 +11,12 @@ describe('validation contracts after Zod security upgrade', () => {
     expect(parsed.lines[0]!.itemId).toBe(input.lines[0]!.itemId.toLowerCase());
     expect(returnInput.safeParse({...input,refundCents:1}).success).toBe(false);
   });
+  it('accepts only the four manual refund notes and leaves the field optional for older requests', () => {
+    const input = validReturn();
+    for (const refundMethod of ['cash', 'momo', 'store_credit', 'none']) expect(returnInput.safeParse({ ...input, refundMethod }).success).toBe(true);
+    expect(returnInput.safeParse({ ...input, refundMethod: 'bank' }).success).toBe(false);
+    expect(returnInput.safeParse(input).success).toBe(true);
+  });
   it('rejects oversized return collections, fractional units and invalid calendar dates', () => {
     const input=validReturn();
     for (const changed of [{lines:Array.from({length:101},()=>input.lines[0])},{lines:[{...input.lines[0],quantity:1.5}]},{movementDate:'2026-02-30'}]) expect(returnInput.safeParse({...input,...changed}).success).toBe(false);

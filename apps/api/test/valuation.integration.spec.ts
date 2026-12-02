@@ -86,7 +86,7 @@ describe('prospective exact costing with durable admin intentions',()=>{
   const costs=[];
   for(let i=0;i<3;i++){const sale=await sell(f);expect(sale).not.toHaveProperty('cogsCents');expect(sale.lines[0]).not.toHaveProperty('cogsCents');const saved=await db.orm.public.Sale.first({id:sale.id});costs.push(saved!.cogsCents);}
   expect(costs).toEqual([101,101,100]);expect((await current(f)).body).toMatchObject({quantity:0,valueCents:0});
-  expect((await request('/inventory/profitability',f.tokens.admin)).body.summary.cogsCents).toBe(302);
+  expect((await request('/inventory/profitability?from=2026-10-01&to=2026-10-31',f.tokens.admin)).body.summary.cogsCents).toBe(302);
  });
  it('splits pricing portions into truthful movement costs while recording the exact line total',async()=>{
   const f=await fixture();await enroll(f);await operation(f,'receipt');await operation(f,'receipt',{quantity:2,unitCostCents:101});await pricing(f);

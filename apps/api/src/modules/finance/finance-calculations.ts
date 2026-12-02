@@ -43,7 +43,7 @@ export function buildFinanceYear(year: number, source: { items: readonly ItemRec
     const dated = (date: string) => date >= from && date <= to && date > today;
     const futureDatedRecords = entries.some(entry => dated(entry.entryDate)) || movements.some(m => PROFIT_MOVEMENTS.has(m.type) && dated(m.movementDate));
     const budget = (key: string) => budgetAmounts.get(`${from}:${key}`) ?? 0;
-    const returns = movements.filter(m => m.type === 'return_in' && m.movementDate >= from && m.movementDate <= cutoff).reduce((sum, m) => sum + (m.unitPriceCents ?? 0) * m.quantity, 0);
+    const returns = summary.returnsCents;
     const other = periodEntries.filter(entry => entry.kind === 'other_revenue').reduce((sum, entry) => sum + entry.amountCents, 0);
     // Net sales are already after discounts and returns, so the two deductions gross them back up for display.
     const lines = [

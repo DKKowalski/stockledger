@@ -59,6 +59,8 @@ export function MotionTabs<Value extends string>({ items, onValueChange, value, 
     <span
       aria-hidden="true"
       className="motion-tabs-indicator"
+      // Sized to the active tab so contrast checkers see the real background behind every label.
+      // It is absolutely positioned, so its width change lays out only itself.
       style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }}
     />
     {items.map((item, index) => <button

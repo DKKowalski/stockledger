@@ -1,5 +1,6 @@
 import { InventoryDateRangeFilter } from '../../components/inventory-date-range-filter';
-import { ArrowLeftRight, ArrowUpRight, Check, ChevronRight, PackageX, ShoppingBag, TrendingUp, TriangleAlert, Warehouse } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpRight, Check, ChevronRight, PackageX, ShoppingBag, TrendingUp, TriangleAlert, Undo2, Warehouse } from 'lucide-react';
+import { salesTotals } from '../../lib/sales-totals';
 import { NavLink } from 'react-router-dom';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useInventoryStore } from '../../app/inventory-store';
@@ -32,25 +33,25 @@ export function ShopDashboardPage() {
   const { money, calendarDate, terms } = useCompanySettings();
   if (!snapshot) return <PageState><></></PageState>;
   const shop = snapshot.locations.find((place) => place.id === snapshot.locationId);
-  const sales = snapshot.periodMovements.filter((movement) => movement.type === 'sale');
-  const revenue = sales.reduce((total, sale) => total + (sale.saleTotalCents ?? 0), 0);
-  const unitsSold = sales.reduce((total, sale) => total + sale.quantity, 0);
+  const totals = salesTotals(snapshot.periodMovements);
+  const sales = totals.activity;
+  const returnNote = totals.unitsReturned ? ` · ${totals.unitsReturned} returned` : '';
   return <PageState>
     <PageHeader title={shop?.name ?? `Your ${terms.shop}`} actions={<><InventoryDateRangeFilter /><InventorySyncButton loading={loading} refresh={refresh} /><NavLink className="button" to="/sell">Sell<ArrowUpRight size={16} /></NavLink></>} />
     <DealsAttendantNotice />
     <section className="kpi-grid">
       <Kpi icon={Warehouse} label="Stock on hand" value={snapshot.summary.closingUnits.toLocaleString()} note={`${snapshot.positions.length} stocked ${terms.item} lines`} />
-      <Kpi icon={ShoppingBag} label="Units sold" value={unitsSold.toLocaleString()} note="During the selected period" tone="success" />
-      <Kpi icon={TrendingUp} label="Recorded revenue" value={money(revenue)} note="Sales with recorded prices" amount />
+      <Kpi icon={ShoppingBag} label="Units sold" value={totals.netUnits.toLocaleString()} note={`During the selected period${returnNote}`} tone="success" />
+      <Kpi icon={TrendingUp} label="Recorded revenue" value={money(totals.netSalesCents)} note={totals.returnsCents ? `After ${money(totals.returnsCents)} in returns` : 'Sales with recorded prices'} amount />
       <Kpi icon={TriangleAlert} label={`Low stock ${terms.items}`} value={String(snapshot.summary.lowStockItems)} note="At or below reorder level" tone="warning" />
     </section>
     <section className="dashboard-grid">
       <Panel title="Sales in this period" className="movement-panel">
-        {sales.length ? <div className="movement-list">{sales.slice(0, 6).map((sale) => <div className="movement-row" key={sale.id}>
-          <span className="movement-icon out"><ShoppingBag size={15} /></span>
-          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : money(sale.saleTotalCents)}</small></div>
-          <strong className="negative">−{sale.quantity}</strong>
-        </div>)}</div> : <EmptyState text="No sales recorded yet." />}
+        {sales.length ? <div className="movement-list">{sales.slice(0, 6).map((sale) => { const returned = sale.type === 'return_in'; return <div className="movement-row" key={sale.id}>
+          <span className={`movement-icon ${returned ? 'in' : 'out'}`}>{returned ? <Undo2 size={15} /> : <ShoppingBag size={15} />}</span>
+          <div><b>{sale.item?.name ?? `Deleted ${terms.item}`}</b><small>{returned && 'Customer return · '}{calendarDate(sale.movementDate)} · {sale.saleTotalCents == null ? 'Price not recorded' : `${returned ? '−' : ''}${money(sale.saleTotalCents)}`}</small></div>
+          <strong className={returned ? 'positive' : 'negative'}>{returned ? '+' : '−'}{sale.quantity}</strong>
+        </div>; })}</div> : <EmptyState text="No sales recorded yet." />}
       </Panel>
       <Panel title="Attention needed" subtitle={`${terms.Items} at or below reorder level`}><LowStock positions={snapshot.positions} /></Panel>
     </section>

@@ -43,6 +43,7 @@ jobs:
       - run: npm run api:test
       - run: npm run api:test:integration
       - run: npm run web:lint
+      - run: npm run web:test
       - run: npm run api:build
       - run: npm run web:build
       - run: npm run api:migrate

@@ -1,6 +1,6 @@
 import { type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useInventoryStore } from '../app/inventory-store';
 import { useAuth } from '../auth-context';
 import { AccountMenu } from './account-menu';
@@ -29,6 +29,12 @@ export function AppShell({ navigation }: { navigation: readonly NavigationItem[]
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const main = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // One quiet entrance per page. The till screens staff reopen all day (Sell, the shop dashboard) appear instantly.
+    if (pathname === '/sell' || (user?.role === 'shop_attendant' && pathname === '/')) return;
+    main.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+  }, [pathname, user?.role]);
   useEffect(() => {
     // Leaving the compact layout closes the sheet and hands focus to the page.
     const query = window.matchMedia('(min-width: 768px)');

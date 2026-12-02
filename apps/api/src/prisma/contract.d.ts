@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c4fbc1e8ae687b0617957d10d53f7becb388b82717d37defd372239deb414597'>;
+  StorageHashBase<'ca86f1ce05821a04955d8125a604830944354d5e39249b4d2f604c6f613896bb'>;
 export type ExecutionHash =
   ExecutionHashBase<'eef3fc3c80dee424dfb7f18966198dea4c6432fd07415f619ef9ecd96c179f2e'>;
 export type ProfileHash =
@@ -506,6 +506,7 @@ export type FieldOutputTypes = {
       readonly movementDate: CodecTypes['pg/date-string@1']['output'];
       readonly refundCents: CodecTypes['pg/int4@1']['output'];
       readonly cogsCents: CodecTypes['pg/int4@1']['output'];
+      readonly refundMethod: Varchar<12> | null;
       readonly reason: Varchar<200>;
       readonly reference: Varchar<200>;
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -879,6 +880,7 @@ export type FieldInputTypes = {
       readonly movementDate: CodecTypes['pg/date-string@1']['input'];
       readonly refundCents: CodecTypes['pg/int4@1']['input'];
       readonly cogsCents: CodecTypes['pg/int4@1']['input'];
+      readonly refundMethod: CodecTypes['sql/varchar@1']['input'] | null;
       readonly reason: CodecTypes['sql/varchar@1']['input'];
       readonly reference: CodecTypes['sql/varchar@1']['input'];
       readonly createdAt: CodecTypes['pg/timestamptz-string@1']['input'];
@@ -1265,6 +1267,7 @@ export type StorageColumnTypes = {
       readonly reason: Varchar<200>;
       readonly reference: Varchar<200>;
       readonly refund_cents: CodecTypes['pg/int4@1']['output'];
+      readonly refund_method: Varchar<12> | null;
       readonly request_id: CodecTypes['pg/uuid@1']['output'];
       readonly source_sale_id: CodecTypes['pg/uuid@1']['output'] | null;
     };
@@ -1640,6 +1643,7 @@ export type StorageColumnInputTypes = {
       readonly reason: CodecTypes['sql/varchar@1']['input'];
       readonly reference: CodecTypes['sql/varchar@1']['input'];
       readonly refund_cents: CodecTypes['pg/int4@1']['input'];
+      readonly refund_method: CodecTypes['sql/varchar@1']['input'] | null;
       readonly request_id: CodecTypes['pg/uuid@1']['input'];
       readonly source_sale_id: CodecTypes['pg/uuid@1']['input'] | null;
     };
@@ -1975,6 +1979,7 @@ export namespace Models {
     movementDate: CodecTypes['pg/date-string@1']['output'];
     refundCents: CodecTypes['pg/int4@1']['output'];
     cogsCents: CodecTypes['pg/int4@1']['output'];
+    refundMethod: Varchar<12> | null;
     reason: Varchar<200>;
     reference: Varchar<200>;
     createdAt: CodecTypes['pg/timestamptz-string@1']['output'];
@@ -4533,6 +4538,12 @@ type ContractBase = Omit<
                   readonly nativeType: 'int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: false;
+                };
+                readonly refund_method: {
+                  readonly nativeType: 'character varying';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 12 };
                 };
                 readonly reason: {
                   readonly nativeType: 'character varying';
@@ -7608,6 +7619,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly refundMethod: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 12 };
+                };
+              };
               readonly reason: {
                 readonly nullable: false;
                 readonly type: {
@@ -7704,6 +7723,7 @@ type ContractBase = Omit<
                 readonly movementDate: { readonly column: 'movement_date' };
                 readonly refundCents: { readonly column: 'refund_cents' };
                 readonly cogsCents: { readonly column: 'cogs_cents' };
+                readonly refundMethod: { readonly column: 'refund_method' };
                 readonly reason: { readonly column: 'reason' };
                 readonly reference: { readonly column: 'reference' };
                 readonly createdAt: { readonly column: 'created_at' };

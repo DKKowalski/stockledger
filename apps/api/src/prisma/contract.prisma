@@ -361,6 +361,8 @@ model SaleReturn {
   movementDate DateString @map("movement_date")
   refundCents Int @map("refund_cents")
   cogsCents Int @map("cogs_cents")
+  // A manual note of how the customer was refunded, like a sale's tender. No money moves through the app.
+  refundMethod VarChar(12)? @map("refund_method")
   reason VarChar(200)
   reference VarChar(200)
   createdAt TimestamptzString @default(now()) @map("created_at")
@@ -372,6 +374,7 @@ model SaleReturn {
   @@unique([companyId,id])
   @@unique([companyId,requestId])
   @@check(expression: "(source_sale_id IS NULL) <> (legacy_movement_id IS NULL) AND kind IN ('return','reversal') AND refund_cents >= 0 AND cogs_cents >= 0 AND length(btrim(reason)) > 0 AND length(btrim(reference)) > 0", name: "sale_return_valid")
+  @@check(expression: "refund_method IS NULL OR refund_method IN ('cash','momo','store_credit','none')", name: "sale_return_refund_method_valid")
   @@rls
   @@map("sale_returns")
 }

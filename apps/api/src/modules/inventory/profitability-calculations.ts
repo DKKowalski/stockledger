@@ -9,6 +9,7 @@ type ProfitLine = {
   locationName: string;
   unitsSold: number;
   unitsReturned: number;
+  returnsCents: number;
   netSalesCents: number;
   costedRevenueCents: number;
   cogsCents: number;
@@ -17,6 +18,19 @@ type ProfitLine = {
   uncostedSaleUnits: number;
   discountCents: number;
 };
+
+/**
+ * The one definition of net sales. A sale adds its recorded price; a customer return takes the
+ * original price back on the day the return is recorded. Only movements with a known cost count
+ * toward costed revenue and COGS. The shop screens mirror this in apps/web/src/lib/sales-totals.ts.
+ */
+export function salesEffect(movement: MovementRecord) {
+  if (movement.type !== StockMovementType.SALE && movement.type !== StockMovementType.RETURN_IN) return null;
+  const direction = movement.type === StockMovementType.SALE ? 1 : -1;
+  const valueCents = movement.unitPriceCents === null ? 0 : movement.unitPriceCents * movement.quantity;
+  const costed = movement.unitPriceCents !== null && movement.unitCostCents !== null;
+  return { direction, valueCents, costed, costCents: costed ? movementCost(movement)! : 0 };
+}
 
 // Automatic box and quantity discounts recorded on each checkout sale line.
 export type SaleDiscount = { locationId: string; itemId: string; movementDate: string; discountCents: number };
@@ -69,6 +83,7 @@ export function buildProfitability(
       locationName: locationById.get(movement.locationId)?.name ?? 'Unknown place',
       unitsSold: 0,
       unitsReturned: 0,
+      returnsCents: 0,
       netSalesCents: 0,
       costedRevenueCents: 0,
       cogsCents: 0,
@@ -82,15 +97,16 @@ export function buildProfitability(
   };
 
   for (const movement of relevant) {
-    if (movement.type !== StockMovementType.SALE && movement.type !== StockMovementType.RETURN_IN) continue;
+    const effect = salesEffect(movement);
+    if (!effect) continue;
     const line = lineFor(movement);
-    const direction = movement.type === StockMovementType.SALE ? 1 : -1;
+    const { direction, valueCents } = effect;
     if (direction === 1) line.unitsSold += movement.quantity;
-    else line.unitsReturned += movement.quantity;
-    if (movement.unitPriceCents !== null) line.netSalesCents += direction * movement.unitPriceCents * movement.quantity;
-    if (movement.unitPriceCents !== null && movement.unitCostCents !== null) {
-      line.costedRevenueCents += direction * movement.unitPriceCents * movement.quantity;
-      line.cogsCents += direction * movementCost(movement)!;
+    else { line.unitsReturned += movement.quantity; line.returnsCents += valueCents; }
+    line.netSalesCents += direction * valueCents;
+    if (effect.costed) {
+      line.costedRevenueCents += direction * valueCents;
+      line.cogsCents += direction * effect.costCents;
     } else if (direction === 1) {
       line.uncostedSaleUnits += movement.quantity;
     }
@@ -127,12 +143,12 @@ export function buildProfitability(
     let costedRevenue = 0;
     let cost = 0;
     for (const movement of day) {
-      if (movement.type !== StockMovementType.SALE && movement.type !== StockMovementType.RETURN_IN) continue;
-      const direction = movement.type === StockMovementType.SALE ? 1 : -1;
-      if (movement.unitPriceCents !== null) sales += direction * movement.unitPriceCents * movement.quantity;
-      if (movement.unitPriceCents !== null && movement.unitCostCents !== null) {
-        costedRevenue += direction * movement.unitPriceCents * movement.quantity;
-        cost += direction * movementCost(movement)!;
+      const effect = salesEffect(movement);
+      if (!effect) continue;
+      sales += effect.direction * effect.valueCents;
+      if (effect.costed) {
+        costedRevenue += effect.direction * effect.valueCents;
+        cost += effect.direction * effect.costCents;
       }
     }
     return { date, netSalesCents: sales, grossProfitCents: costedRevenue - cost };
@@ -159,6 +175,7 @@ export function buildProfitability(
       unitsSold: totalSaleUnits,
       uncostedSaleUnits,
       unitsReturned: presentedLines.reduce((total, line) => total + line.unitsReturned, 0),
+      returnsCents: presentedLines.reduce((total, line) => total + line.returnsCents, 0),
     },
     lines: presentedLines,
     trend,

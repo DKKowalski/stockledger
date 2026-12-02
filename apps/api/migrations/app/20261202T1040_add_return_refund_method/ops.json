@@ -1,0 +1,86 @@
+[
+  {
+    "id": "column.public.sale_returns.refund_method",
+    "label": "Add column \"refund_method\" to \"sale_returns\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "refund_method",
+        "table": "sale_returns"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"refund_method\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sale_returns",
+          "refund_method"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"refund_method\"",
+        "sql": "ALTER TABLE \"public\".\"sale_returns\" ADD COLUMN \"refund_method\" character varying(12)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"refund_method\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sale_returns",
+          "refund_method"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.sale_returns.sale_return_refund_method_valid_96d8125b",
+    "label": "Add check constraint \"sale_return_refund_method_valid_96d8125b\" on \"sale_returns\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "sale_return_refund_method_valid_96d8125b",
+        "table": "sale_returns"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sale_return_refund_method_valid_96d8125b\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sale_return_refund_method_valid_96d8125b",
+          "public",
+          "\"public\".\"sale_returns\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"sale_return_refund_method_valid_96d8125b\"",
+        "sql": "ALTER TABLE \"public\".\"sale_returns\" ADD CONSTRAINT \"sale_return_refund_method_valid_96d8125b\" CHECK (refund_method IS NULL OR refund_method IN ('cash','momo','store_credit','none'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"sale_return_refund_method_valid_96d8125b\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sale_return_refund_method_valid_96d8125b",
+          "public",
+          "\"public\".\"sale_returns\""
+        ]
+      }
+    ]
+  }
+]
