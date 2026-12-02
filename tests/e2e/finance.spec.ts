@@ -375,7 +375,7 @@ for (const width of [390, 1440]) {
       return route.fulfill({ json: { summary: { netSalesCents: 7250, grossProfitCents: 3100, costCoveragePercent: 75 }, trend: [], lines: [] } });
     });
     await page.goto('/');
-    const answer = page.getByRole('region', { name: "Today's recorded money" });
+    const answer = page.getByRole('region', { name: /^Today.s money$/ });
     await expect(answer).toContainText('72.50');
     await expect(answer).toContainText('31.00');
     await expect(answer).toContainText('Cost coverage: 75%');

@@ -206,7 +206,7 @@ function OwnerTodayMoney() {
             <MoneyFigure label="Recorded net sales" value={money(summary.netSalesCents)} />
             <MoneyFigure label="Gross profit" value={money(summary.grossProfitCents)} />
           </dl>
-          <p className="text-sm text-muted-foreground">Sales after discounts and returns. Gross profit excludes expenses and sales without a known cost.{summary.costCoveragePercent < 100 && ` Cost coverage: ${summary.costCoveragePercent}%.`}</p>
+          <p className="text-sm text-muted-foreground">Sales after discounts and returns. Gross profit excludes expenses and sales without a known cost. Net sales are not cash collected; see each shop’s expected cash below.{summary.costCoveragePercent < 100 && ` Cost coverage: ${summary.costCoveragePercent}%.`}</p>
         </div> : <p role="status" className="text-muted-foreground">{failed ? 'Today’s money could not load.' : 'Loading today’s money…'}</p>}
         <div className="border-t border-border pt-4">
           {cash.locations ? cash.locations.length > 0 ? <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
