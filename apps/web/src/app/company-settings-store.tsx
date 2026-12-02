@@ -100,15 +100,14 @@ export function CompanySettingsProvider({ children }: { children: ReactNode }) {
     return saved;
   }, [accessToken]);
 
-  const currency = settings?.currency;
-  const dateFormat = settings?.dateFormat;
-  const timeZone = settings?.timeZone;
-  const formats = useMemo(() => currency && dateFormat && timeZone ? companyFormats(currency, dateFormat, timeZone) : null, [currency, dateFormat, timeZone]);
-
-  const itemTerm = settings?.itemTerm;
-  const shopTerm = settings?.shopTerm;
-  const warehouseTerm = settings?.warehouseTerm;
-  const terms = useMemo(() => itemTerm && shopTerm && warehouseTerm ? companyTerms(itemTerm, shopTerm, warehouseTerm) : null, [itemTerm, shopTerm, warehouseTerm]);
+  // Keyed on the fields each helper uses, so a refresh that changes nothing keeps the same helpers.
+  // `loaded` means the fields came from the API's settings response.
+  const loaded = settings !== null;
+  const { currency, dateFormat, timeZone, itemTerm, shopTerm, warehouseTerm } = settings ?? {};
+  const formats = useMemo(() => loaded ? companyFormats({ currency, dateFormat, timeZone } as Pick<CompanySettings, 'currency' | 'dateFormat' | 'timeZone'>) : null,
+    [loaded, currency, dateFormat, timeZone]);
+  const terms = useMemo(() => loaded ? companyTerms({ itemTerm, shopTerm, warehouseTerm } as Pick<CompanySettings, 'itemTerm' | 'shopTerm' | 'warehouseTerm'>) : null,
+    [loaded, itemTerm, shopTerm, warehouseTerm]);
 
   const refreshing = sessionVersion !== loadedVersion;
   const status = useMemo(() => ({ settings, loading, refreshing, refresh, error }), [settings, loading, refreshing, refresh, error]);
@@ -119,7 +118,7 @@ export function CompanySettingsProvider({ children }: { children: ReactNode }) {
   return <CompanySettingsContext.Provider value={value}>{children}</CompanySettingsContext.Provider>;
 }
 
-function companyFormats(currency: CompanySettings['currency'], dateFormat: CompanySettings['dateFormat'], timeZone: string) {
+function companyFormats({ currency, dateFormat, timeZone }: Pick<CompanySettings, 'currency' | 'dateFormat' | 'timeZone'>) {
   const locale = dateFormat === 'month_day_year' ? 'en-US' : 'en-GB';
   const money = (cents: number) => formatMoney(cents, currency);
   const calendarDate = (value: string) => {
@@ -141,7 +140,7 @@ function companyFormats(currency: CompanySettings['currency'], dateFormat: Compa
   return { money, calendarDate, memberDate, dateTime };
 }
 
-function companyTerms(item: string, shop: string, warehouse: string) {
+function companyTerms({ itemTerm: item, shopTerm: shop, warehouseTerm: warehouse }: Pick<CompanySettings, 'itemTerm' | 'shopTerm' | 'warehouseTerm'>) {
   const plural = (value: string) => value === 'branch' ? 'branches' : `${value}s`;
   const cap = (value: string) => value[0]!.toUpperCase() + value.slice(1);
   return { item, items: plural(item), Item: cap(item), Items: cap(plural(item)), shop, shops: plural(shop), Shop: cap(shop), Shops: cap(plural(shop)), warehouse, warehouses: plural(warehouse), Warehouse: cap(warehouse), Warehouses: cap(plural(warehouse)) };

@@ -6,7 +6,7 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.route('http://localhost:3100/**', route => route.fulfill({ json: [] }));
     await page.route('**/auth/refresh', route => route.fulfill({ json: { accessToken: 'test-session', user: { id: 'manager', companyId: 'company', fullName: 'Manager', role: 'inventory_manager', isActive: true } } }));
-    await page.route('**/settings', route => route.fulfill({ json: { currency: 'GHS', timeZone: 'Africa/Accra', itemTerm: 'item', shopTerm: 'shop' } }));
+    await page.route('**/settings', route => route.fulfill({ json: { currency: 'GHS', timeZone: 'Africa/Accra', itemTerm: 'item', shopTerm: 'shop', warehouseTerm: 'warehouse' } }));
     const item = { id: 'item', name: 'Milo 400g Tin', sku: 'MIL400', unit: 'tin', isActive: true };
     const location = { id: 'shop', name: 'Main shop', type: 'shop' };
     await page.route('**/inventory/snapshot**', route => route.fulfill({ json: { generatedAt: Date.now().toString(), items: [item], locations: [location], positions: [], summary: {} } }));

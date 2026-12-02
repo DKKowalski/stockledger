@@ -181,7 +181,7 @@ test('required empty dates block submission; optional dates clear, submit and re
     const clientUrl = mainSource.match(/from "(\/node_modules\/\.vite\/deps\/react-dom_client\.js[^"]*)"/)![1]!;
     const { default: { createRoot } } = await load(clientUrl);
     const { AuthContext } = await load('/src/auth-context.ts');
-    const { CompanySettingsProvider } = await load('/src/app/company-settings-store.tsx');
+    const { CompanySettingsProvider, useCompanySettingsStatus } = await load('/src/app/company-settings-store.tsx');
     const { DatePicker } = await load('/src/components/ui/date-picker.tsx');
     const dialogSource = await fetch('/src/features/settings/security-settings-page.tsx').then(response => response.text());
     const dialogUrl = dialogSource.match(/from "(\/node_modules\/\.vite\/deps\/@base-ui_react_dialog\.js[^"]*)"/)![1]!;
@@ -208,7 +208,9 @@ test('required empty dates block submission; optional dates clear, submit and re
               React.createElement('div', { style: { paddingTop: 80, overflow: 'hidden' } },
                 React.createElement(DatePicker, { label: 'Dialog day', value: date, onValueChange: setDate })))))));
     }
-    createRoot(host).render(React.createElement(AuthContext.Provider, { value: { accessToken: 'test', signOut: () => {} } }, React.createElement(CompanySettingsProvider, null, React.createElement(Fixture))));
+    // Like the workspace, mount the controls only once company settings have loaded.
+    function Loaded() { return useCompanySettingsStatus().settings ? React.createElement(Fixture) : null; }
+    createRoot(host).render(React.createElement(AuthContext.Provider, { value: { accessToken: 'test', signOut: () => {} } }, React.createElement(CompanySettingsProvider, null, React.createElement(Loaded))));
   });
   await page.getByRole('button', { name: 'Submit fixture' }).click();
   await expect(page.getByRole('alert')).toHaveText('Choose required day.');
