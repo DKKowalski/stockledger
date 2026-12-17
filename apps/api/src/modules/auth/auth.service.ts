@@ -262,8 +262,8 @@ export class AuthService {
       if (target.role === 'administrator') throw new BadRequestException('This person is already the owner');
       await tx.orm.public.User.where({ id: actor.id, companyId }).update({ role: 'inventory_manager', locationId: null });
       await tx.orm.public.User.where({ id: target.id, companyId }).update({ role: 'administrator', locationId: null });
-      await tx.orm.public.RefreshSession.where({ companyId, userId: actor.id }).delete();
-      await tx.orm.public.RefreshSession.where({ companyId, userId: target.id }).delete();
+      await tx.orm.public.RefreshSession.where({ companyId, userId: actor.id }).deleteAndCount();
+      await tx.orm.public.RefreshSession.where({ companyId, userId: target.id }).deleteAndCount();
       await this.audit(tx, companyId, actor.id, 'company.ownership_transferred', 'user', target.id, { previousOwnerId: actor.id });
       return { transferred: true as const };
     });
@@ -308,7 +308,7 @@ export class AuthService {
       if (await argon2.verify(user.passwordHash, body.newPassword)) throw new BadRequestException('Choose a password you have not used for this account');
       const passwordHash = await argon2.hash(body.newPassword, { type: argon2.argon2id });
       await tx.orm.public.User.where({ id: user.id, companyId }).update({ passwordHash: passwordHash as Varchar<255> });
-      await tx.orm.public.RefreshSession.where({ companyId, userId: user.id }).delete();
+      await tx.orm.public.RefreshSession.where({ companyId, userId: user.id }).deleteAndCount();
       await this.audit(tx, companyId, user.id, 'account.password_changed', 'user', user.id, {});
       return { changed: true as const };
     });
@@ -324,7 +324,7 @@ export class AuthService {
         isActive: body.isActive,
         ...(body.isActive ? {} : { passwordResetTokenHash: null, passwordResetExpiresAt: null }),
       });
-      if (!body.isActive) await tx.orm.public.RefreshSession.where({ companyId, userId: target.id }).delete();
+      if (!body.isActive) await tx.orm.public.RefreshSession.where({ companyId, userId: target.id }).deleteAndCount();
       await this.audit(tx, companyId, actor.id, body.isActive ? 'account.activated' : 'account.deactivated', 'user', target.id, {});
       return this.publicUser({ ...target, isActive: body.isActive });
     });
@@ -412,7 +412,7 @@ export class AuthService {
         passwordResetTokenHash: null,
         passwordResetExpiresAt: null,
       });
-      await tx.orm.public.RefreshSession.where({ companyId, userId: user.id }).delete();
+      await tx.orm.public.RefreshSession.where({ companyId, userId: user.id }).deleteAndCount();
       await this.audit(tx, companyId, user.id, 'account.password_reset', 'user', user.id, {});
       return { changed: true as const };
     });

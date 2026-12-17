@@ -277,4 +277,50 @@ describe('profit split', () => {
     expect((await call('/finance/profit-split/summary?year=abc', tokens.owner!)).status).toBe(400);
     expect((await call('/finance/profit-split/summary', tokens.owner!)).status).toBe(400);
   });
+
+  it('replaces all prior parts when settings are saved repeatedly or concurrently', async () => {
+    const cid = randomUUID();
+    const uid = randomUUID();
+    await db.orm.public.Company.create({ id: cid, name: v<120>('Resave fixture') });
+    await db.orm.public.User.create({ id: uid, companyId: cid, role: 'administrator', locationId: null, fullName: v<120>('owner'), email: v<255>(`${uid}@test.invalid`), passwordHash: v<255>('unused') });
+    const token = await app.get(JwtService).signAsync({ sub: uid, companyId: cid, role: 'administrator' });
+    const initial = [
+      { key: 'default-1', name: 'Tax reserve', destination: 'Tax account', percent: 10 },
+      { key: 'default-2', name: 'Emergency reserve', destination: 'Reserve account', percent: 20 },
+      { key: 'default-3', name: 'Reinvest', destination: 'Business', percent: 20 },
+      { key: 'default-4', name: "Owner's draw", destination: 'Personal account', percent: 20 },
+      { key: 'default-5', name: 'Debt', destination: 'Creditors', percent: 10 },
+      { key: 'default-6', name: 'Growth', destination: 'Savings', percent: 20 },
+    ];
+    expect((await call('/finance/profit-split/settings', token, 'PUT', { parts: initial })).status).toBe(200);
+    expect(await db.orm.public.ProfitSplitPart.where({ companyId: cid }).all()).toHaveLength(6);
+
+    // Re-saving existing keys while adding a new part (Sentry STOCKLEDGER-API-3).
+    const expanded = [
+      ...initial.map(part => (part.key === 'default-4' ? { ...part, percent: 10 } : part)),
+      { name: 'Tithe', destination: 'Temple Account', percent: 10 },
+    ];
+    expect((await call('/finance/profit-split/settings', token, 'PUT', { parts: expanded })).status).toBe(200);
+    const saved = await db.orm.public.ProfitSplitPart.where({ companyId: cid }).all();
+    expect(saved).toHaveLength(7);
+    expect(saved.map(row => row.name)).toContain('Tithe');
+
+    // Shrinking the list removes every dropped part.
+    const shrunk = [
+      { key: 'default-1', name: 'Tax reserve', destination: 'Tax account', percent: 40 },
+      { name: 'Savings', destination: 'Bank', percent: 60 },
+    ];
+    expect((await call('/finance/profit-split/settings', token, 'PUT', { parts: shrunk })).status).toBe(200);
+    expect(await db.orm.public.ProfitSplitPart.where({ companyId: cid }).all()).toHaveLength(2);
+
+    // Concurrent saves serialize cleanly without duplicate-key errors.
+    const [first, second] = await Promise.all([
+      call('/finance/profit-split/settings', token, 'PUT', { parts: initial }),
+      call('/finance/profit-split/settings', token, 'PUT', { parts: expanded }),
+    ]);
+    expect([first.status, second.status]).toEqual([200, 200]);
+    const finalRows = await db.orm.public.ProfitSplitPart.where({ companyId: cid }).all();
+    expect([6, 7]).toContain(finalRows.length);
+    expect(finalRows.reduce((sum, row) => sum + row.percentBasisPoints, 0)).toBe(10_000);
+  });
 });

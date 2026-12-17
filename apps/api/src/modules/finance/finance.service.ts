@@ -250,13 +250,15 @@ export class FinanceService {
     if ('error' in checked) throw new BadRequestException(checked.error);
     return this.prisma.withCompany(companyId, async tx => {
       await this.owner(tx, companyId, userId);
+      // Serialize concurrent saves so the delete-and-reinsert never collides on (company_id, part_key).
+      await tx.query(this.prisma.client.raw.sql`SELECT id FROM public.companies WHERE id = ${companyId}::uuid FOR UPDATE`.returnsRow({ id: 'pg/uuid@1' }).build());
       const taken = new Set(checked.parts.map(part => part.key).filter((key): key is string => Boolean(key)));
       const rows = checked.parts.map((part, index) => {
         let key = part.key;
         while (!key) { const candidate = `p-${randomUUID().slice(0, 12)}`; if (!taken.has(candidate)) { key = candidate; taken.add(candidate); } }
         return { key, position: index + 1, name: part.name, destination: part.destination, percentBasisPoints: part.percentBasisPoints };
       });
-      await tx.orm.public.ProfitSplitPart.where({ companyId }).delete();
+      await tx.orm.public.ProfitSplitPart.where({ companyId }).deleteAndCount();
       for (const row of rows) await tx.orm.public.ProfitSplitPart.create({ companyId, partKey: row.key as Varchar<40>, position: row.position, name: row.name as Varchar<80>, destination: row.destination as Varchar<120>, percentBasisPoints: row.percentBasisPoints });
       await this.audit(tx, companyId, userId, 'finance.profit_split_settings_saved', 'company', companyId, { parts: rows.map(row => ({ key: row.key, name: row.name, destination: row.destination, percentBasisPoints: row.percentBasisPoints })) });
       return { saved: true };
