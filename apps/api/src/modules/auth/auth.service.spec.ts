@@ -23,7 +23,8 @@ describe('AuthService launch account flows', () => {
   const sessionFirst = vi.fn();
   const sessionAll = vi.fn();
   const sessionDelete = vi.fn();
-  const sessionCollection = { delete: sessionDelete, orderBy: vi.fn(), all: sessionAll };
+  const sessionDeleteAndCount = vi.fn();
+  const sessionCollection = { delete: sessionDelete, deleteAndCount: sessionDeleteAndCount, orderBy: vi.fn(), all: sessionAll };
   sessionCollection.orderBy.mockReturnValue(sessionCollection);
   const sessionWhere = vi.fn(() => sessionCollection);
   const auditCreate = vi.fn();
@@ -111,6 +112,7 @@ describe('AuthService launch account flows', () => {
     userUpdate.mockResolvedValue(undefined);
     userDelete.mockResolvedValue(undefined);
     sessionDelete.mockResolvedValue(undefined);
+    sessionDeleteAndCount.mockResolvedValue(0);
     sessionFirst.mockResolvedValue(null);
     sessionAll.mockResolvedValue([]);
     auditAll.mockResolvedValue([]);
@@ -202,7 +204,7 @@ describe('AuthService launch account flows', () => {
 
     expect(userUpdate).toHaveBeenNthCalledWith(1, { role: 'inventory_manager', locationId: null });
     expect(userUpdate).toHaveBeenNthCalledWith(2, { role: 'administrator', locationId: null });
-    expect(sessionDelete).toHaveBeenCalledTimes(2);
+    expect(sessionDeleteAndCount).toHaveBeenCalledTimes(2);
     expect(auditCreate).toHaveBeenCalledWith(expect.objectContaining({ action: 'company.ownership_transferred', entityId: targetId }));
   });
 
@@ -337,7 +339,7 @@ describe('AuthService launch account flows', () => {
     await service.setAccountStatus(ownerId, companyId, '41000000-0000-4000-8000-000000000002', { isActive: false });
 
     expect(sessionWhere).toHaveBeenCalledWith({ companyId, userId: '41000000-0000-4000-8000-000000000002' });
-    expect(sessionDelete).toHaveBeenCalledOnce();
+    expect(sessionDeleteAndCount).toHaveBeenCalledOnce();
     expect(auditCreate).toHaveBeenCalledWith(expect.objectContaining({ action: 'account.deactivated' }));
   });
 
