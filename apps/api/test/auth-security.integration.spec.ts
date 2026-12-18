@@ -82,6 +82,11 @@ describe('access token session revocation', () => {
     return app.get(JwtService).signAsync({ sub: userId, companyId: company, role, sid });
   }
   const sessionCount = async (userId: string) => Number((await db.query('SELECT count(*) n FROM refresh_sessions WHERE user_id=$1', [userId])).rows[0].n);
+  async function addColleague(company: string, role = 'inventory_manager') {
+    const id = randomUUID();
+    await db.query(`INSERT INTO users(id,company_id,full_name,email,password_hash,role,email_verified_at,invitation_accepted_at,updated_at) VALUES ($1,$2,'Colleague',$3,$4,$5,now(),now(),now())`, [id, company, `${id}@test.invalid`, await argon2.hash(password), role]);
+    return { id, token: await createSession(company, id, role) };
+  }
   it('rejects a protected write immediately after logout, preserving another session', async () => {
     const f = await fixture();
     const a = await login(f.email), b = await login(f.email);
@@ -102,25 +107,32 @@ describe('access token session revocation', () => {
     const f = await fixture();
     const a = await createSession(f.company, f.id);
     const b = await createSession(f.company, f.id);
+    const bystander = await addColleague(f.company);
     await db.query("UPDATE users SET password_reset_token_hash=$2,password_reset_expires_at=now()+interval '1 hour' WHERE id=$1", [f.id, hash(f.token)]);
     expect((await request('/auth/password/reset', { token: f.token, newPassword: 'ResetPassword123!' })).status).toBe(200);
     expect(await sessionCount(f.id)).toBe(0);
     expect((await write(a)).status).toBe(401);
     expect((await write(b)).status).toBe(401);
+    expect(await sessionCount(bystander.id)).toBe(1);
+    expect((await write(bystander.token)).status).toBe(200);
   });
   it('revokes access for every session on password change', async () => {
     const f = await fixture();
     const a = await createSession(f.company, f.id);
     const b = await createSession(f.company, f.id);
+    const bystander = await addColleague(f.company);
     expect((await request('/auth/me/password', { currentPassword: password, newPassword: 'ChangedPassword123!' }, a, undefined, 'PATCH')).status).toBe(200);
     expect(await sessionCount(f.id)).toBe(0);
     expect((await write(a)).status).toBe(401);
     expect((await write(b)).status).toBe(401);
+    expect(await sessionCount(bystander.id)).toBe(1);
+    expect((await write(bystander.token)).status).toBe(200);
   });
   it('revokes every session for both accounts on ownership transfer', async () => {
     const f = await fixture();
     const targetId = randomUUID();
     await db.query(`INSERT INTO users(id,company_id,full_name,email,password_hash,role,email_verified_at,invitation_accepted_at,updated_at) VALUES ($1,$2,'Manager',$3,$4,'inventory_manager',now(),now(),now())`, [targetId, f.company, `${targetId}@test.invalid`, await argon2.hash(password)]);
+    const bystander = await addColleague(f.company);
     const ownerA = await createSession(f.company, f.id, 'administrator');
     const ownerB = await createSession(f.company, f.id, 'administrator');
     const targetA = await createSession(f.company, targetId, 'inventory_manager');
@@ -129,6 +141,8 @@ describe('access token session revocation', () => {
     expect(await sessionCount(f.id)).toBe(0);
     expect(await sessionCount(targetId)).toBe(0);
     for (const token of [ownerA, ownerB, targetA, targetB]) expect((await write(token)).status).toBe(401);
+    expect(await sessionCount(bystander.id)).toBe(1);
+    expect((await write(bystander.token)).status).toBe(200);
   });
   it('revokes every session when an administrator deactivates a staff account', async () => {
     const f = await fixture();
@@ -141,6 +155,8 @@ describe('access token session revocation', () => {
     expect(await sessionCount(staffId)).toBe(0);
     expect((await write(staffA)).status).toBe(401);
     expect((await write(staffB)).status).toBe(401);
+    expect(await sessionCount(f.id)).toBe(1);
+    expect((await write(ownerToken)).status).toBe(200);
   });
   it('enforces explicit session revocation on protected writes', async () => {
     const f = await fixture(); const a = await login(f.email);
